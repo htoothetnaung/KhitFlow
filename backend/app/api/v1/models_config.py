@@ -29,7 +29,7 @@ PROVIDER_CATALOG: list[dict[str, str]] = [
         "provider": "typesafe_jev",
         "display_name": "TypeSafe Jev Classifier",
         "default_model": "jev-latest",
-        "base_url": "https://api.typesafe.ai/v1",
+        "base_url": "https://api.typesafe.ai",
         "placeholder": "ts_...",
     },
     {

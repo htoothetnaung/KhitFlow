@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Mapping
 from typing import Any
 
@@ -18,6 +19,8 @@ from google.adk.labs.classifiers._types import (
 from app.core.config import get_settings
 from app.orchestrator.model_router import ProviderCredentials, resolve_adk_model
 from app.schemas.workflow import ClassifierConfig
+
+logger = logging.getLogger(__name__)
 
 # Keyword heuristics for offline/CI deterministic classifier execution
 _ROUTE_HINTS: dict[str, tuple[str, ...]] = {
@@ -77,6 +80,26 @@ class DeterministicDemoClassifier(BaseClassifier):
         return ClassifierResponse(answers=answers, model_version=self.model)
 
 
+class ResilientClassifier(BaseClassifier):
+    """Tries primary classifier (e.g. TypeSafe Jev) and falls back cleanly on auth/network error."""
+
+    primary: BaseClassifier
+    fallback: BaseClassifier
+
+    async def classify(
+        self,
+        *,
+        input: Any,
+        questions: Mapping[str, Question],
+        context: Any = None,
+    ) -> ClassifierResponse:
+        try:
+            return await self.primary.classify(input=input, questions=questions, context=context)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Primary classifier failed (%s); falling back.", exc)
+            return await self.fallback.classify(input=input, questions=questions, context=context)
+
+
 def build_classifier(
     config: ClassifierConfig,
     credentials: ProviderCredentials | None = None,
@@ -92,17 +115,24 @@ def build_classifier(
         else settings.typesafe_base_url
     )
 
+    resolved_llm = resolve_adk_model(config.llm_model, credentials=credentials)
+    fallback_clf: BaseClassifier = (
+        LlmClassifier(model=resolved_llm)
+        if resolved_llm is not None
+        else DeterministicDemoClassifier()
+    )
+
     if config.engine in ("jev", "auto") and typesafe_key:
         clf = TypesafeClassifier(
             model=config.jev_model or settings.typesafe_model,
             api_key=typesafe_key,
             base_url=typesafe_url,
         )
+        if config.engine == "auto":
+            return ResilientClassifier(primary=clf, fallback=fallback_clf), f"typesafe:{clf.model}"
         return clf, f"typesafe:{clf.model}"
 
-    if config.engine in ("llm", "auto"):
-        resolved = resolve_adk_model(config.llm_model, credentials=credentials)
-        if resolved is not None:
-            return LlmClassifier(model=resolved), f"llm-classifier:{config.llm_model}"
+    if config.engine in ("llm", "auto") and resolved_llm is not None:
+        return LlmClassifier(model=resolved_llm), f"llm-classifier:{config.llm_model}"
 
     return DeterministicDemoClassifier(), "jev-demo-mock"
