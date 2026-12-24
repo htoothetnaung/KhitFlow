@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import auth, channels, chat_inbox, health, workflows
+from app.api.v1 import auth, channels, chat_inbox, health, models_config, workflows
 from app.core.config import get_settings
 from app.core.database import init_db
 
@@ -43,6 +43,7 @@ def create_app() -> FastAPI:
     app.include_router(workflows.router, prefix="/api/v1")
     app.include_router(chat_inbox.router, prefix="/api/v1")
     app.include_router(channels.router, prefix="/api/v1")
+    app.include_router(models_config.router, prefix="/api/v1")
     return app
 
 

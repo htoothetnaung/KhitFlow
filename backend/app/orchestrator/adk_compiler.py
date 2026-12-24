@@ -11,7 +11,11 @@ from google.genai import types
 
 from app.orchestrator.classifier_factory import build_classifier
 from app.orchestrator.guardrails import KhitFlowSafetyPlugin
-from app.orchestrator.model_router import demo_bilingual_reply, resolve_adk_model
+from app.orchestrator.model_router import (
+    ProviderCredentials,
+    demo_bilingual_reply,
+    resolve_adk_model,
+)
 from app.schemas.workflow import FlowNode, WorkflowGraphSpec
 
 
@@ -36,11 +40,14 @@ def _make_trigger_node(node_spec: FlowNode) -> FunctionNode:
     return FunctionNode(name=node_spec.id, func=run_trigger)
 
 
-def _make_classifier_node(node_spec: FlowNode) -> tuple[ClassifierNode, str]:
+def _make_classifier_node(
+    node_spec: FlowNode,
+    credentials: ProviderCredentials | None = None,
+) -> tuple[ClassifierNode, str]:
     cfg = node_spec.classifier
     if cfg is None:
         raise ValueError(f"Classifier node '{node_spec.id}' missing classifier config.")
-    classifier, engine_label = build_classifier(cfg)
+    classifier, engine_label = build_classifier(cfg, credentials=credentials)
 
     if cfg.question_type == "choice":
         cnode = ClassifierNode(
@@ -63,11 +70,15 @@ def _make_classifier_node(node_spec: FlowNode) -> tuple[ClassifierNode, str]:
     return cnode, engine_label
 
 
-def _make_llm_node(node_spec: FlowNode, override_model: str | None = None) -> Any:
+def _make_llm_node(
+    node_spec: FlowNode,
+    override_model: str | None = None,
+    credentials: ProviderCredentials | None = None,
+) -> Any:
     cfg = node_spec.llm_agent
     if cfg is None:
         raise ValueError(f"LLM node '{node_spec.id}' missing llm_agent config.")
-    resolved = resolve_adk_model(override_model or cfg.model)
+    resolved = resolve_adk_model(override_model or cfg.model, credentials=credentials)
 
     if resolved is not None:
         lang_hint = (
@@ -162,6 +173,7 @@ def compile_workflow_to_adk(
     spec: WorkflowGraphSpec,
     workflow_name: str = "khitflow_workflow",
     override_model: str | None = None,
+    credentials: ProviderCredentials | None = None,
 ) -> tuple[App, dict[str, dict[str, str]]]:
     """Compile a KhitFlow WorkflowGraphSpec into an executable Google ADK 2.0 App."""
     adk_nodes: dict[str, Any] = {}
@@ -174,11 +186,13 @@ def compile_workflow_to_adk(
             trigger_id = n.id
             adk_nodes[n.id] = _make_trigger_node(n)
         elif n.type == "classifier":
-            cnode, engine = _make_classifier_node(n)
+            cnode, engine = _make_classifier_node(n, credentials=credentials)
             adk_nodes[n.id] = cnode
             meta["engine"] = engine
         elif n.type == "llm_agent":
-            adk_nodes[n.id] = _make_llm_node(n, override_model=override_model)
+            adk_nodes[n.id] = _make_llm_node(
+                n, override_model=override_model, credentials=credentials
+            )
             meta["engine"] = override_model or (n.llm_agent.model if n.llm_agent else "")
         elif n.type == "approval":
             adk_nodes[n.id] = _make_approval_node(n)

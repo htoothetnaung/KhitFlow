@@ -1,40 +1,55 @@
 import os
+from dataclasses import dataclass
 
 from google.adk.models.lite_llm import LiteLlm
 
 from app.core.config import get_settings
 
 
-def resolve_adk_model(model_name: str | None = None) -> str | LiteLlm | None:
-    """Resolve an ADK model string or LiteLlm wrapper.
+@dataclass
+class ProviderCredentials:
+    openai_api_key: str = ""
+    gemini_api_key: str = ""
+    anthropic_api_key: str = ""
+    typesafe_api_key: str = ""
+    typesafe_base_url: str = ""
+
+
+def resolve_adk_model(
+    model_name: str | None = None,
+    credentials: ProviderCredentials | None = None,
+) -> str | LiteLlm | None:
+    """Resolve an ADK model string or LiteLlm wrapper using workspace DB credentials (BYOK)
+    with optional fallback to environment settings.
     Returns None when no provider API key is configured (triggers deterministic demo mode).
     """
     settings = get_settings()
     chosen = (model_name or settings.default_llm_model).strip()
 
-    # Export keys from settings into process env for LiteLLM / google-genai SDKs
-    if settings.gemini_api_key and not os.environ.get("GEMINI_API_KEY"):
-        os.environ["GEMINI_API_KEY"] = settings.gemini_api_key
-    if settings.openai_api_key and not os.environ.get("OPENAI_API_KEY"):
-        os.environ["OPENAI_API_KEY"] = settings.openai_api_key
-    if settings.anthropic_api_key and not os.environ.get("ANTHROPIC_API_KEY"):
-        os.environ["ANTHROPIC_API_KEY"] = settings.anthropic_api_key
+    openai_key = credentials.openai_api_key if credentials is not None else settings.openai_api_key
+    gemini_key = credentials.gemini_api_key if credentials is not None else settings.gemini_api_key
+    anthropic_key = (
+        credentials.anthropic_api_key if credentials is not None else settings.anthropic_api_key
+    )
+
+    if gemini_key:
+        os.environ["GEMINI_API_KEY"] = gemini_key
 
     if chosen.startswith("openai/"):
-        return LiteLlm(model=chosen) if settings.openai_api_key else None
+        return LiteLlm(model=chosen, api_key=openai_key) if openai_key else None
     if chosen.startswith("anthropic/"):
-        return LiteLlm(model=chosen) if settings.anthropic_api_key else None
+        return LiteLlm(model=chosen, api_key=anthropic_key) if anthropic_key else None
     if chosen.startswith("gemini/"):
-        if not settings.gemini_api_key:
+        if not gemini_key:
             return None
         # Native Gemini string works directly in ADK without LiteLLM overhead
         return chosen.removeprefix("gemini/")
-    if settings.openai_api_key:
-        return LiteLlm(model="openai/gpt-6-luna")
-    if settings.gemini_api_key:
+    if openai_key:
+        return LiteLlm(model="openai/gpt-6-luna", api_key=openai_key)
+    if gemini_key:
         return "gemini-3.8-flash"
-    if settings.anthropic_api_key:
-        return LiteLlm(model="anthropic/claude-haiku-5-5")
+    if anthropic_key:
+        return LiteLlm(model="anthropic/claude-haiku-5-5", api_key=anthropic_key)
     return None
 
 

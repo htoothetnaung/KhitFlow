@@ -7,6 +7,7 @@ import {
   Circle,
   CircleDot,
   Globe,
+  KeyRound,
   LogOut,
   Menu,
   MessageSquare,
@@ -240,15 +241,15 @@ export function WorkspaceLayout({ children }: { children: ReactNode }) {
             <span>{t("wsChannels")}</span>
           </Link>
           <Link
-            href="/app/flows"
+            href="/app/models"
             className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-              pathname === "/app/flows"
+              pathname === "/app/models"
                 ? "bg-[var(--bg-hover)] text-[var(--ink-primary)]"
                 : "text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]"
             }`}
           >
-            <Workflow className="h-3.5 w-3.5" />
-            <span>{t("wsFlows")}</span>
+            <KeyRound className="h-3.5 w-3.5 text-[var(--accent-jade)]" />
+            <span>{t("wsModels")}</span>
           </Link>
         </div>
       </nav>

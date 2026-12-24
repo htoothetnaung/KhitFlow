@@ -6,6 +6,7 @@ from google.genai import types
 
 from app.orchestrator.adk_compiler import compile_workflow_to_adk
 from app.orchestrator.guardrails import KhitFlowSafetyPlugin
+from app.orchestrator.model_router import ProviderCredentials
 from app.schemas.chat import TraceEvent
 from app.schemas.workflow import WorkflowGraphSpec
 
@@ -147,6 +148,7 @@ async def execute_workflow(
     user_message: str,
     user_id: str = "workspace_user",
     override_model: str | None = None,
+    credentials: ProviderCredentials | None = None,
 ) -> ExecutionResult:
     safety = KhitFlowSafetyPlugin()
     if safety.is_unsafe(user_message):
@@ -156,7 +158,12 @@ async def execute_workflow(
             trace=[],
         )
 
-    app, node_meta = compile_workflow_to_adk(spec, workflow_name=f"kf_{run_id[:8]}", override_model=override_model)
+    app, node_meta = compile_workflow_to_adk(
+        spec,
+        workflow_name=f"kf_{run_id[:8]}",
+        override_model=override_model,
+        credentials=credentials,
+    )
     runner = InMemoryRunner(app=app)
     session = await runner.session_service.create_session(app_name=app.name, user_id=user_id)
 

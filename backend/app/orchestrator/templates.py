@@ -4,9 +4,54 @@ from app.core.config import get_settings
 
 
 def get_day1_templates() -> list[dict[str, Any]]:
-    """4 ready-to-demo Day-1 Myanmar SME workflows using ADK 2.0 + TypeSafe Jev ClassifierNode."""
+    """5 ready-to-demo Day-1 Myanmar SME workflows using ADK 2.0 + TypeSafe Jev ClassifierNode."""
     default_model = get_settings().default_llm_model
     return [
+        {
+            "name": "Telegram & Viber AI Auto-Reply",
+            "name_my": "Telegram နှင့် Viber AI အလိုအလျောက်ပြန်ကြားမှု",
+            "description": "Simple end-to-end channel test: receives a customer message on Telegram or Viber, generates a bilingual AI reply, and sends it straight back to the same chat.",
+            "description_my": "Telegram သို့မဟုတ် Viber မှ ဖောက်သည်မက်ဆေ့ချ်ကို လက်ခံပြီး AI ဖြင့် မြန်မာ/အင်္ဂလိပ် ချက်ချင်းပြန်ကြားပေးသော နမူနာလုပ်ငန်းစဉ်။",
+            "category": "messaging",
+            "is_active": True,
+            "graph_spec": {
+                "version": "1.0",
+                "nodes": [
+                    {
+                        "id": "trigger_tg_viber",
+                        "type": "trigger",
+                        "label": "Telegram / Viber Message",
+                        "label_my": "Telegram / Viber မက်ဆေ့ချ်",
+                        "position": {"x": 360, "y": 40},
+                        "trigger": {"channels": ["telegram", "viber"]},
+                    },
+                    {
+                        "id": "agent_auto_reply",
+                        "type": "llm_agent",
+                        "label": "AI Customer Assistant",
+                        "label_my": "AI ဖောက်သည်လက်ထောက်",
+                        "position": {"x": 360, "y": 245},
+                        "llm_agent": {
+                            "model": default_model,
+                            "system_prompt": "You are a warm, helpful Myanmar SME customer assistant on Telegram and Viber. Answer concisely and clearly in the customer's language.",
+                            "respond_in_user_language": True,
+                        },
+                    },
+                    {
+                        "id": "reply_same_channel",
+                        "type": "reply",
+                        "label": "Reply to Telegram / Viber",
+                        "label_my": "Telegram / Viber သို့ ပြန်ကြားရန်",
+                        "position": {"x": 360, "y": 450},
+                        "reply": {"template": "{{last_output}}"},
+                    },
+                ],
+                "edges": [
+                    {"id": "tv1", "source": "trigger_tg_viber", "target": "agent_auto_reply"},
+                    {"id": "tv2", "source": "agent_auto_reply", "target": "reply_same_channel"},
+                ],
+            },
+        },
         {
             "name": "Online Shop Order & KBZPay Verification",
             "name_my": "အွန်လိုင်းဆိုင် အော်ဒါနှင့် KBZPay စလစ်စစ်ဆေးခြင်း",

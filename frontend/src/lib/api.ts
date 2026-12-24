@@ -142,6 +142,26 @@ export interface ChannelItem {
   updated_at: string;
 }
 
+export interface AIProviderItem {
+  provider: "openai" | "gemini" | "anthropic" | "typesafe_jev";
+  display_name: string;
+  has_key: boolean;
+  key_hint: string;
+  default_model: string;
+  base_url: string;
+  is_enabled: boolean;
+  updated_at: string | null;
+}
+
+export interface ChannelTestResult {
+  status: string;
+  run_id: string;
+  workflow_id: string;
+  workflow_status: string;
+  reply: string;
+  delivery?: { sent?: boolean; provider?: string; status_code?: number; detail?: string } | null;
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getStoredToken();
   const headers: Record<string, string> = {
@@ -180,6 +200,8 @@ export const api = {
   }) => apiFetch<AuthResponse>("/auth/register", { method: "POST", body: JSON.stringify(body) }),
   login: (body: { email: string; password: string }) =>
     apiFetch<AuthResponse>("/auth/login", { method: "POST", body: JSON.stringify(body) }),
+  demoLogin: () => apiFetch<AuthResponse>("/auth/demo", { method: "POST" }),
+  healthLive: () => apiFetch<{ status: string; service: string; demo_login?: boolean }>("/health/live"),
   me: () => apiFetch<UserProfile>("/auth/me"),
   logout: () => apiFetch<void>("/auth/logout", { method: "POST" }),
   listWorkflows: () => apiFetch<WorkflowItem[]>("/workflows"),
@@ -210,4 +232,25 @@ export const api = {
       default_workflow_id?: string | null;
     },
   ) => apiFetch<ChannelItem>(`/channels/${provider}`, { method: "PUT", body: JSON.stringify(body) }),
+  registerChannelWebhook: (provider: string, public_base_url: string) =>
+    apiFetch<{ webhook_url: string; ok: boolean; status_code: number; detail: string }>(
+      `/channels/${provider}/register-webhook`,
+      { method: "POST", body: JSON.stringify({ public_base_url }) },
+    ),
+  testChannel: (provider: string, body: { message: string; recipient_id?: string }) =>
+    apiFetch<ChannelTestResult>(`/channels/${provider}/test`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  listAIProviders: () => apiFetch<AIProviderItem[]>("/models/providers"),
+  upsertAIProvider: (
+    provider: AIProviderItem["provider"],
+    body: { api_key?: string; default_model?: string; base_url?: string; is_enabled: boolean },
+  ) =>
+    apiFetch<AIProviderItem>(`/models/providers/${provider}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  clearAIProviderKey: (provider: AIProviderItem["provider"]) =>
+    apiFetch<void>(`/models/providers/${provider}/key`, { method: "DELETE" }),
 };

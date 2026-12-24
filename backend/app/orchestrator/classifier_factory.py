@@ -16,7 +16,7 @@ from google.adk.labs.classifiers._types import (
 )
 
 from app.core.config import get_settings
-from app.orchestrator.model_router import resolve_adk_model
+from app.orchestrator.model_router import ProviderCredentials, resolve_adk_model
 from app.schemas.workflow import ClassifierConfig
 
 # Keyword heuristics for offline/CI deterministic classifier execution
@@ -77,20 +77,31 @@ class DeterministicDemoClassifier(BaseClassifier):
         return ClassifierResponse(answers=answers, model_version=self.model)
 
 
-def build_classifier(config: ClassifierConfig) -> tuple[BaseClassifier, str]:
+def build_classifier(
+    config: ClassifierConfig,
+    credentials: ProviderCredentials | None = None,
+) -> tuple[BaseClassifier, str]:
     """Return (ADK BaseClassifier, engine_label) honoring TypeSafe Jev -> LlmClassifier -> Mock."""
     settings = get_settings()
+    typesafe_key = (
+        credentials.typesafe_api_key if credentials is not None else settings.typesafe_api_key
+    )
+    typesafe_url = (
+        (credentials.typesafe_base_url or settings.typesafe_base_url)
+        if credentials is not None
+        else settings.typesafe_base_url
+    )
 
-    if config.engine in ("jev", "auto") and settings.typesafe_api_key:
+    if config.engine in ("jev", "auto") and typesafe_key:
         clf = TypesafeClassifier(
             model=config.jev_model or settings.typesafe_model,
-            api_key=settings.typesafe_api_key,
-            base_url=settings.typesafe_base_url,
+            api_key=typesafe_key,
+            base_url=typesafe_url,
         )
         return clf, f"typesafe:{clf.model}"
 
     if config.engine in ("llm", "auto"):
-        resolved = resolve_adk_model(config.llm_model)
+        resolved = resolve_adk_model(config.llm_model, credentials=credentials)
         if resolved is not None:
             return LlmClassifier(model=resolved), f"llm-classifier:{config.llm_model}"
 

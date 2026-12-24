@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1.models_config import load_workspace_credentials
 from app.core.database import get_db
 from app.models.workflow import ApprovalRequest, WorkflowRecord, WorkflowRun
 from app.orchestrator.runner import execute_workflow, resume_workflow_approval
@@ -57,12 +58,14 @@ async def run_workspace_workflow(
     await db.flush()
 
     spec = WorkflowGraphSpec.model_validate(wf.graph_spec)
+    credentials = await load_workspace_credentials(db, workspace_id)
     result = await execute_workflow(
         run_id=run.id,
         spec=spec,
         user_message=message,
         user_id=user_id,
         override_model=override_model,
+        credentials=credentials,
     )
 
     run.status = result.status
