@@ -18,6 +18,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { useI18n } from "../i18n/I18nContext";
 import { HeroAgentStage } from "./HeroAgentStage";
+import {
+  ChannelPillStrip,
+  LiveBotDeliveryBand,
+  ProposalApprovalStrip,
+  ThreePillarsBento,
+} from "./LandingVideoSections";
 
 interface DemoScenario {
   id: string;
@@ -348,6 +354,9 @@ export function LandingPage() {
           </div>
         </section>
 
+        {/* Channel pill strip (Notara video inspiration) */}
+        <ChannelPillStrip />
+
         {/* Screen 2: Playfield-inspired Interactive Live Workflow Frame */}
         <section id="live-demo" className="border-t border-[var(--border-subtle)] bg-[var(--bg-rail)] py-16 sm:py-24">
           <div className="mx-auto max-w-5xl px-4 sm:px-6">
@@ -460,6 +469,10 @@ export function LandingPage() {
             </div>
           </div>
         </section>
+
+        {/* 3-Card Asymmetric Bento + 4-Step Approval Strip (video inspiration, jade/slate palette) */}
+        <ThreePillarsBento />
+        <ProposalApprovalStrip />
 
         {/* Screen 3: Causa Prima-inspired Interactive Narrative + Hairline Stats */}
         <section id="how-it-works" className="border-t border-[var(--border-subtle)] bg-white py-16 sm:py-24">
@@ -623,7 +636,10 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Screen 5: 4 Day-1 Showcase Flows + Causa Prima FAQ Accordion */}
+        {/* Live Bot Delivery Split Diagram (video inspiration, jade mist palette) */}
+        <LiveBotDeliveryBand />
+
+        {/* Screen 5: 4 Day-1 Showcase Flows + Grouped FAQ Accordion */}
         <section id="templates" className="border-t border-[var(--border-subtle)] bg-white py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-2xl space-y-2.5">
@@ -659,37 +675,54 @@ export function LandingPage() {
               ))}
             </div>
 
-            {/* Clean FAQ Accordion */}
+            {/* Grouped 3-column FAQ Accordion (video inspiration) */}
             <div id="faq" className="mt-20 grid gap-8 border-t border-[var(--border-subtle)] pt-16 lg:grid-cols-12">
               <div className="lg:col-span-4">
-                <h2 className="text-2xl font-bold tracking-tight">{t("faqTitle")}</h2>
+                <h2 className="text-3xl font-bold tracking-tight">{t("faqTitle")}</h2>
               </div>
-              <div className="divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)] lg:col-span-8">
-                {faqs.map((item, idx) => {
-                  const open = openFaq === idx;
-                  return (
-                    <div key={item.q}>
-                      <button
-                        type="button"
-                        onClick={() => setOpenFaq(open ? null : idx)}
-                        className="flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-left text-sm font-semibold"
-                        aria-expanded={open}
-                      >
-                        <span>{item.q}</span>
-                        <ChevronDown
-                          className={`h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform ${
-                            open ? "rotate-180" : ""
-                          }`}
-                        />
-                      </button>
-                      {open && (
-                        <p className="pb-4 text-sm leading-relaxed text-[var(--ink-secondary)]">
-                          {item.a}
-                        </p>
-                      )}
+              <div className="space-y-8 lg:col-span-8">
+                {[
+                  { group: t("faqGroupBasics"), items: [faqs[0]] },
+                  { group: t("faqGroupSetup"), items: [faqs[1]] },
+                  { group: t("faqGroupSafety"), items: [faqs[2], faqs[3]] },
+                ].map((section) => (
+                  <div
+                    key={section.group}
+                    className="grid gap-3 border-t border-[var(--border-subtle)] pt-5 sm:grid-cols-12"
+                  >
+                    <p className="text-xs font-medium text-[var(--ink-muted)] sm:col-span-4">
+                      {section.group}
+                    </p>
+                    <div className="divide-y divide-[var(--border-subtle)] sm:col-span-8">
+                      {section.items.map((item) => {
+                        const idx = faqs.indexOf(item);
+                        const open = openFaq === idx;
+                        return (
+                          <div key={item.q}>
+                            <button
+                              type="button"
+                              onClick={() => setOpenFaq(open ? null : idx)}
+                              className="flex w-full cursor-pointer items-center justify-between gap-4 py-3 text-left text-sm font-semibold"
+                              aria-expanded={open}
+                            >
+                              <span>{item.q}</span>
+                              <ChevronDown
+                                className={`h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform ${
+                                  open ? "rotate-180" : ""
+                                }`}
+                              />
+                            </button>
+                            {open && (
+                              <p className="pb-4 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                                {item.a}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })}
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -709,10 +742,66 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-[var(--border-subtle)] bg-white py-8">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-[var(--ink-muted)] sm:px-6">
-          <span>© 2026 KhitFlow · Yangon, Myanmar</span>
-          <span>Powered by Google ADK 2.0, TypeSafe Jev & LiteLLM</span>
+      <footer className="border-t border-[var(--border-subtle)] bg-white py-12">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="grid gap-10 md:grid-cols-12">
+            <div className="space-y-3 md:col-span-4">
+              <Link href="/" className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--ink-primary)] text-[10px] font-bold text-white">
+                  KF
+                </span>
+                <span className="text-sm font-bold">KhitFlow</span>
+              </Link>
+              <p className="max-w-xs text-xs leading-relaxed text-[var(--ink-muted)]">
+                {t("footerTagline")}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-6 text-xs sm:grid-cols-3 md:col-span-8">
+              <div className="space-y-2.5">
+                <p className="font-semibold text-[var(--ink-primary)]">Product</p>
+                <a href="#live-demo" className="block text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+                  Live demo
+                </a>
+                <a href="#how-it-works" className="block text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+                  {t("navFeatures")}
+                </a>
+                <a href="#templates" className="block text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+                  {t("navTemplates")}
+                </a>
+                <a href="#faq" className="block text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+                  {t("navFaq")}
+                </a>
+              </div>
+              <div className="space-y-2.5">
+                <p className="font-semibold text-[var(--ink-primary)]">{t("navChannels")}</p>
+                <a href="#channels" className="block text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+                  Messenger
+                </a>
+                <a href="#channels" className="block text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+                  Viber
+                </a>
+                <a href="#channels" className="block text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+                  Telegram
+                </a>
+                <a href="#channels" className="block text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+                  WhatsApp
+                </a>
+              </div>
+              <div className="space-y-2.5">
+                <p className="font-semibold text-[var(--ink-primary)]">Workspace</p>
+                <Link href="/register" className="block text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+                  {t("heroPrimaryCta")}
+                </Link>
+                <Link href="/login" className="block text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+                  {t("navSignIn")}
+                </Link>
+              </div>
+            </div>
+          </div>
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-6 text-xs text-[var(--ink-muted)]">
+            <span>© 2026 KhitFlow · Yangon, Myanmar</span>
+            <span>Powered by Google ADK 2.0, TypeSafe Jev & LiteLLM</span>
+          </div>
         </div>
       </footer>
     </div>
