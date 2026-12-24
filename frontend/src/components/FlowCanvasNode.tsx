@@ -19,6 +19,7 @@ export interface FlowCardData extends Record<string, unknown> {
   spec: FlowNodeSpec;
   locale: "en" | "my";
   selected?: boolean;
+  connectedChannels?: string[];
   traceStatus?: "ok" | "routed" | "paused" | "error";
   traceRoute?: string | null;
 }
@@ -126,27 +127,53 @@ export const FlowCanvasNode = memo(function FlowCanvasNode({
               ? "border-amber-500/40 hover:border-amber-500/70"
               : "border-[#e7e5e0] hover:border-[#d4d0c8]";
 
-  // Trigger card — crisp two-row header + event title + bottom bolt badge
+  // Trigger card — crisp two-row header + live bound channel pills + event title + bottom bolt badge
   if (spec.type === "trigger") {
     const channels = spec.trigger?.channels || ["telegram", "messenger"];
-    const channelSummary = channels
-      .slice(0, 2)
-      .map((c) => c.charAt(0).toUpperCase() + c.slice(1))
-      .join(" · ");
+    const liveSet = new Set(data.connectedChannels || []);
+    const liveCount = channels.filter((c) => liveSet.has(c)).length;
 
     return (
       <div
         className={`relative w-[292px] select-none rounded-xl border bg-white text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition-[border-color,box-shadow] duration-100 ${borderClass}`}
       >
-        <div className="flex items-center justify-between border-b border-[#f1f0ec] px-3.5 py-2.5">
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-[#eceae4] bg-[#fafaf8] px-2 py-0.5 text-[11px] font-medium text-[#141413]">
-            <MessageSquare className="h-3 w-3 text-[#0f766e]" />
-            {channelSummary}
-          </span>
-          <MoreVertical className="h-3.5 w-3.5 text-[#a8a29e]" />
+        <div className="flex items-center justify-between gap-2 border-b border-[#f1f0ec] px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center gap-1">
+            {channels.slice(0, 3).map((ch) => {
+              const isLive = liveSet.has(ch);
+              const label =
+                ch === "web_chat"
+                  ? "Web Chat"
+                  : ch.charAt(0).toUpperCase() + ch.slice(1);
+              return (
+                <span
+                  key={ch}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                    isLive
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border-[#eceae4] bg-[#fafaf8] text-[#141413]"
+                  }`}
+                >
+                  {isLive ? (
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  ) : (
+                    <MessageSquare className="h-2.5 w-2.5 text-[#78716c]" />
+                  )}
+                  {label}
+                  {isLive && <span className="text-[9px] font-semibold uppercase">Live</span>}
+                </span>
+              );
+            })}
+          </div>
+          <MoreVertical className="h-3.5 w-3.5 shrink-0 text-[#a8a29e]" />
         </div>
-        <div className="px-3.5 py-3">
+        <div className="flex items-center justify-between gap-2 px-3.5 py-3">
           <p className="text-[13px] font-semibold leading-snug text-[#141413]">{displayLabel}</p>
+          {liveCount > 0 && (
+            <span className="shrink-0 font-mono text-[10px] font-semibold text-[#0f766e]">
+              {liveCount} bound
+            </span>
+          )}
         </div>
 
         <Handle

@@ -37,6 +37,7 @@ import {
 import { useI18n } from "../../../i18n/I18nContext";
 import {
   api,
+  type ChannelItem,
   type FlowNodeSpec,
   type WorkflowGraphSpec,
   type WorkflowItem,
@@ -148,6 +149,10 @@ function AgentCanvasInner() {
     queryKey: ["workflows"],
     queryFn: api.listWorkflows,
   });
+  const { data: channels = [] } = useQuery({
+    queryKey: ["channels"],
+    queryFn: api.listChannels,
+  });
 
   const [selectedId, setSelectedId] = useState<string>("");
   const [draftSpec, setDraftSpec] = useState<WorkflowGraphSpec | null>(null);
@@ -212,6 +217,43 @@ function AgentCanvasInner() {
       setSaveError(err instanceof Error ? err.message : "Failed to save workflow");
     },
   });
+
+  const bindChannelMutation = useMutation({
+    mutationFn: ({ channel, workflowId }: { channel: ChannelItem; workflowId: string | null }) =>
+      api.upsertChannel(channel.provider, {
+        display_name: channel.display_name,
+        is_enabled: channel.is_enabled,
+        default_workflow_id: workflowId,
+      }),
+    onMutate: async ({ channel, workflowId }) => {
+      await qc.cancelQueries({ queryKey: ["channels"] });
+      const prev = qc.getQueryData<ChannelItem[]>(["channels"]);
+      qc.setQueryData<ChannelItem[]>(["channels"], (old) =>
+        old?.map((c) =>
+          c.provider === channel.provider ? { ...c, default_workflow_id: workflowId } : c,
+        ),
+      );
+      return { prev };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev) qc.setQueryData(["channels"], ctx.prev);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["channels"] }),
+  });
+
+  const connectedChannelsKey = useMemo(
+    () =>
+      channels
+        .filter((c) => c.is_enabled && c.default_workflow_id === activeWorkflow?.id)
+        .map((c) => c.provider)
+        .sort()
+        .join(","),
+    [channels, activeWorkflow?.id],
+  );
+  const connectedChannels = useMemo(
+    () => (connectedChannelsKey ? connectedChannelsKey.split(",") : []),
+    [connectedChannelsKey],
+  );
 
   const updateDraft = (fn: (spec: WorkflowGraphSpec) => WorkflowGraphSpec) => {
     setDraftSpec((prev) => {
@@ -296,10 +338,12 @@ function AgentCanvasInner() {
       const prevById = new Map(prev.map((n) => [n.id, n]));
       return draftSpec.nodes.map((n) => {
         const existing = prevById.get(n.id);
+        const triggerChannels = n.type === "trigger" ? connectedChannels : undefined;
         if (
           existing &&
           existing.data.spec === n &&
           existing.data.locale === locale &&
+          existing.data.connectedChannels === triggerChannels &&
           (existing.dragging ||
             (existing.position.x === n.position.x && existing.position.y === n.position.y))
         ) {
@@ -311,13 +355,16 @@ function AgentCanvasInner() {
           type: "khitflow",
           position: existing?.dragging ? existing.position : n.position,
           data:
-            existing && existing.data.spec === n && existing.data.locale === locale
+            existing &&
+            existing.data.spec === n &&
+            existing.data.locale === locale &&
+            existing.data.connectedChannels === triggerChannels
               ? existing.data
-              : { spec: n, locale },
+              : { spec: n, locale, connectedChannels: triggerChannels },
         };
       });
     });
-  }, [draftSpec, locale]);
+  }, [draftSpec, locale, connectedChannels]);
 
   // Sync selection highlight without rebuilding node data or resetting positions
   useEffect(() => {
@@ -594,6 +641,102 @@ function AgentCanvasInner() {
                     className="w-full rounded-lg border border-[#e7e5e0] px-2.5 py-2 text-[#141413] focus:border-[#0f766e] focus:outline-none"
                   />
                 </div>
+
+                {selectedNode.type === "trigger" && activeWorkflow && (
+                  <div className="space-y-2 border-t border-[#f1f0ec] pt-3">
+                    <div className="flex items-center justify-between">
+                      <label className="font-semibold text-[#141413]">Connected Channels</label>
+                      <Link
+                        href="/app/channels"
+                        className="text-[11px] font-medium text-[#0f766e] hover:underline"
+                      >
+                        Manage tokens →
+                      </Link>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-[#78716c]">
+                      Toggle which channels route incoming messages into this workflow.
+                    </p>
+                    <div className="space-y-1.5">
+                      {channels.map((ch) => {
+                        const nodeChannels = selectedNode.trigger?.channels || [];
+                        const isBoundHere = ch.default_workflow_id === activeWorkflow.id;
+                        const isChecked =
+                          isBoundHere ||
+                          (ch.provider === "web_chat" && nodeChannels.includes("web_chat"));
+                        const otherWf =
+                          ch.default_workflow_id && ch.default_workflow_id !== activeWorkflow.id
+                            ? workflows.find((w) => w.id === ch.default_workflow_id)
+                            : null;
+
+                        const toggleChannel = () => {
+                          const nextSet = new Set(nodeChannels);
+                          if (isChecked) {
+                            nextSet.delete(ch.provider);
+                          } else {
+                            nextSet.add(ch.provider);
+                          }
+                          updateNode(selectedNode.id, {
+                            trigger: { channels: Array.from(nextSet) },
+                          });
+                          if (ch.provider !== "web_chat") {
+                            bindChannelMutation.mutate({
+                              channel: ch,
+                              workflowId: isChecked ? null : activeWorkflow.id,
+                            });
+                          }
+                        };
+
+                        return (
+                          <button
+                            key={ch.id}
+                            type="button"
+                            onClick={toggleChannel}
+                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors ${
+                              isChecked
+                                ? "border-[#0f766e]/40 bg-[#f0fdfa]/70"
+                                : "border-[#e7e5e0] bg-white hover:bg-[#fafaf8]"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  className={`h-2 w-2 shrink-0 rounded-full ${
+                                    ch.is_enabled && isBoundHere
+                                      ? "bg-emerald-500"
+                                      : ch.is_enabled
+                                        ? "bg-[#0f766e]/50"
+                                        : "bg-stone-300"
+                                  }`}
+                                />
+                                <span className="truncate font-medium text-[#141413]">
+                                  {ch.display_name}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 truncate pl-3.5 text-[10px] text-[#78716c]">
+                                {ch.is_enabled && isBoundHere
+                                  ? "Live · bound to this workflow"
+                                  : otherWf
+                                    ? `Currently on: ${otherWf.name}`
+                                    : ch.is_enabled
+                                      ? "Connected · click to bind"
+                                      : "Not connected yet"}
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                isChecked
+                                  ? "bg-[#0f766e] text-white"
+                                  : "bg-[#f5f5f2] text-[#78716c]"
+                              }`}
+                            >
+                              {isChecked ? "On" : "Off"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {selectedNode.classifier && (
                   <>
