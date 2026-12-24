@@ -16,7 +16,7 @@ class NodePosition(BaseModel):
 class ClassifierConfig(BaseModel):
     engine: ClassifierEngine = "auto"
     jev_model: str = "jev-latest"
-    llm_model: str = "gemini/gemini-2.5-flash"
+    llm_model: str = "gemini/gemini-3.8-flash"
     question_type: ClassifierQuestionType = "choice"
     instructions: str = Field(min_length=3, max_length=600)
     criteria: dict[str, str] = Field(default_factory=dict)
@@ -25,7 +25,7 @@ class ClassifierConfig(BaseModel):
 
 
 class LlmAgentConfig(BaseModel):
-    model: str = "gemini/gemini-2.5-flash"
+    model: str = "openai/gpt-6-luna"
     system_prompt: str = Field(min_length=3, max_length=4000)
     extract_fields: list[str] = Field(default_factory=list)
     respond_in_user_language: bool = True

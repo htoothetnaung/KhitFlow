@@ -1,8 +1,11 @@
 from typing import Any
 
+from app.core.config import get_settings
+
 
 def get_day1_templates() -> list[dict[str, Any]]:
     """4 ready-to-demo Day-1 Myanmar SME workflows using ADK 2.0 + TypeSafe Jev ClassifierNode."""
+    default_model = get_settings().default_llm_model
     return [
         {
             "name": "Online Shop Order & KBZPay Verification",
@@ -48,7 +51,7 @@ def get_day1_templates() -> list[dict[str, Any]]:
                         "label_my": "ငွေလွှဲအချက်အလက်ထုတ်ယူရန်",
                         "position": {"x": 580, "y": 60},
                         "llm_agent": {
-                            "model": "gemini/gemini-2.5-flash",
+                            "model": default_model,
                             "system_prompt": "Extract bank name (KBZPay/WavePay/AYA Pay), transfer amount in MMK, and transaction reference from the customer message. Summarize concisely.",
                             "respond_in_user_language": True,
                         },
@@ -86,7 +89,7 @@ def get_day1_templates() -> list[dict[str, Any]]:
                         "label_my": "အော်ဒါနှင့်ပို့ဆောင်ရေးလက်ထောက်",
                         "position": {"x": 580, "y": 290},
                         "llm_agent": {
-                            "model": "gemini/gemini-2.5-flash",
+                            "model": default_model,
                             "system_prompt": "Help the Myanmar online shop customer place an order or check delivery status politely and concisely.",
                             "respond_in_user_language": True,
                         },
@@ -157,7 +160,7 @@ def get_day1_templates() -> list[dict[str, Any]]:
                         "label_my": "ဖြေရှင်းချက်မူကြမ်းရေးသားရန်",
                         "position": {"x": 600, "y": 70},
                         "llm_agent": {
-                            "model": "gemini/gemini-2.5-flash",
+                            "model": default_model,
                             "system_prompt": "Draft a calm, empathetic refund or VIP escalation response for manager review.",
                             "respond_in_user_language": True,
                         },
@@ -180,7 +183,7 @@ def get_day1_templates() -> list[dict[str, Any]]:
                         "label_my": "ချက်ချင်းဖြေကြားမည့် AI",
                         "position": {"x": 600, "y": 250},
                         "llm_agent": {
-                            "model": "gemini/gemini-2.5-flash",
+                            "model": default_model,
                             "system_prompt": "Answer the customer's question clearly and concisely.",
                             "respond_in_user_language": True,
                         },
@@ -249,7 +252,7 @@ def get_day1_templates() -> list[dict[str, Any]]:
                         "label_my": "ရက်ချိန်းညှိနှိုင်းရေး AI",
                         "position": {"x": 640, "y": 100},
                         "llm_agent": {
-                            "model": "gemini/gemini-2.5-flash",
+                            "model": default_model,
                             "system_prompt": "Collect preferred date, time, service/doctor, and phone number and confirm the appointment cleanly.",
                             "respond_in_user_language": True,
                         },
@@ -261,7 +264,7 @@ def get_day1_templates() -> list[dict[str, Any]]:
                         "label_my": "ဖွင့်ချိန်နှင့်ဝန်ဆောင်ခလက်ထောက်",
                         "position": {"x": 640, "y": 240},
                         "llm_agent": {
-                            "model": "gemini/gemini-2.5-flash",
+                            "model": default_model,
                             "system_prompt": "Share opening hours (Mon-Sun 9am-8pm Yangon time) and consultation fees clearly.",
                             "respond_in_user_language": True,
                         },
@@ -325,7 +328,7 @@ def get_day1_templates() -> list[dict[str, Any]]:
                         "label_my": "လိပ်စာစီစစ်ပြီး COD တိုကင်ဖန်တီးရန်",
                         "position": {"x": 660, "y": 80},
                         "llm_agent": {
-                            "model": "gemini/gemini-2.5-flash",
+                            "model": default_model,
                             "system_prompt": "Normalize the Myanmar township, street, phone, and COD amount into a clean dispatch confirmation.",
                             "respond_in_user_language": True,
                         },
@@ -337,7 +340,7 @@ def get_day1_templates() -> list[dict[str, Any]]:
                         "label_my": "လိုအပ်သောမြို့နယ်/ဖုန်း တောင်းခံရန်",
                         "position": {"x": 660, "y": 240},
                         "llm_agent": {
-                            "model": "gemini/gemini-2.5-flash",
+                            "model": default_model,
                             "system_prompt": "Politely ask the customer for their missing township, street/ward, and phone number in Burmese or English.",
                             "respond_in_user_language": True,
                         },

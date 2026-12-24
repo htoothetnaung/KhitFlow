@@ -29,12 +29,12 @@ def resolve_adk_model(model_name: str | None = None) -> str | LiteLlm | None:
             return None
         # Native Gemini string works directly in ADK without LiteLLM overhead
         return chosen.removeprefix("gemini/")
-    if settings.gemini_api_key:
-        return chosen
     if settings.openai_api_key:
-        return LiteLlm(model="openai/gpt-4o-mini")
+        return LiteLlm(model="openai/gpt-6-luna")
+    if settings.gemini_api_key:
+        return "gemini-3.8-flash"
     if settings.anthropic_api_key:
-        return LiteLlm(model="anthropic/claude-3-5-haiku-latest")
+        return LiteLlm(model="anthropic/claude-haiku-5-5")
     return None
 
 

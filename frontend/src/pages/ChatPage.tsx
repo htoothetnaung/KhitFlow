@@ -16,9 +16,10 @@ interface ChatBubble {
 }
 
 const MODELS = [
-  { id: "gemini/gemini-2.5-flash", label: "Gemini 2.5 Flash" },
-  { id: "openai/gpt-4o-mini", label: "OpenAI GPT-4o Mini (LiteLLM)" },
-  { id: "anthropic/claude-3-5-haiku-latest", label: "Claude 3.5 Haiku (LiteLLM)" },
+  { id: "openai/gpt-6-luna", label: "OpenAI GPT-6 Luna (LiteLLM)" },
+  { id: "gemini/gemini-3.8-flash", label: "Gemini 3.8 Flash" },
+  { id: "gemini/gemini-flash-lite-latest", label: "Gemini Flash-Lite Latest" },
+  { id: "anthropic/claude-haiku-5-5", label: "Claude Haiku 5.5 (LiteLLM)" },
 ];
 
 const QUICK_PROMPTS = [

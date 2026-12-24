@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://localhost:8080"
 
     # LLM & ADK 2.0 + TypeSafe Jev
-    default_llm_model: str = "gemini/gemini-2.5-flash"
+    default_llm_model: str = "openai/gpt-6-luna"
     gemini_api_key: str = ""
     openai_api_key: str = ""
     anthropic_api_key: str = ""
