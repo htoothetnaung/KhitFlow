@@ -150,6 +150,54 @@ body {
   animation: dashFlow 1.8s linear infinite;
 }
 
+/* Force crisp light-first paper canvas for React Flow regardless of OS dark mode */
+.react-flow {
+  color-scheme: light;
+  --xy-background-color: #fbfaf8;
+  --xy-edge-stroke-default: #c8c4bc;
+  --xy-edge-stroke-selected-default: #0f766e;
+  --xy-controls-button-background-color-default: #ffffff;
+  --xy-controls-button-background-color-hover-default: #f5f5f3;
+  --xy-controls-button-color-default: #57534e;
+  --xy-controls-button-border-color-default: #eceae4;
+  --xy-minimap-background-color-default: #ffffff;
+  --xy-minimap-mask-background-color-default: rgba(251, 250, 248, 0.72);
+}
+
+.react-flow__controls {
+  display: flex;
+  flex-direction: row;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #e7e5e0;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(20, 20, 19, 0.05);
+}
+
+.react-flow__controls-button {
+  border-bottom: none !important;
+  border-right: 1px solid #f0efe9;
+  width: 30px;
+  height: 30px;
+}
+
+.react-flow__controls-button:last-child {
+  border-right: none;
+}
+
+.react-flow__handle {
+  width: 8px;
+  height: 8px;
+  background: #ffffff;
+  border: 1.5px solid #c8c4bc;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.react-flow__handle:hover {
+  border-color: #0f766e;
+  transform: scale(1.25);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero-enter,
   .hero-enter-delay,

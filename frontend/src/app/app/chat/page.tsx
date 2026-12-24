@@ -1,7 +1,14 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Background, Controls, ReactFlow, type Edge, type Node } from "@xyflow/react";
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  MarkerType,
+  ReactFlow,
+  type Edge,
+} from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
   ArrowLeft,
@@ -17,6 +24,11 @@ import {
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  computeVerticalLayout,
+  KHITFLOW_NODE_TYPES,
+  type KhitFlowNode,
+} from "../../../components/FlowCanvasNode";
 import { useI18n } from "../../../i18n/I18nContext";
 import {
   api,
@@ -403,52 +415,33 @@ function ChatWorkspaceInner() {
                 </Link>
               )}
             </div>
-            <div className="flex-1">
+            <div className="flex-1 bg-[#fbfaf8]">
               <ReactFlow
+                className="light"
+                nodeTypes={KHITFLOW_NODE_TYPES}
                 nodes={
                   activeRunWf
-                    ? activeRunWf.graph_spec.nodes.map((n): Node => {
-                        const hit = traceList.find((tr) => tr.node_id === n.id);
-                        const border =
-                          hit?.status === "paused"
-                            ? "#d97706"
-                            : hit
-                              ? "#0f766e"
-                              : "#d6d3d1";
-                        const bg =
-                          hit?.status === "paused"
-                            ? "#fffbeb"
-                            : hit
-                              ? "#f0fdfa"
-                              : "#ffffff";
-                        return {
-                          id: n.id,
-                          position: n.position,
-                          data: {
-                            label: (
-                              <div className="min-w-[155px] text-left">
-                                <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-                                  {n.type}
-                                </div>
-                                <div className="mt-0.5 text-xs font-bold text-[var(--ink-primary)]">
-                                  {locale === "my" && n.label_my ? n.label_my : n.label}
-                                </div>
-                                {hit?.route && (
-                                  <div className="mt-1 font-mono text-[10px] font-semibold text-[var(--accent-jade)]">
-                                    → {hit.route}
-                                  </div>
-                                )}
-                              </div>
-                            ),
-                          },
-                          style: {
-                            background: bg,
-                            border: `1.5px solid ${border}`,
-                            borderRadius: 12,
-                            padding: 10,
-                          },
-                        };
-                      })
+                    ? (() => {
+                        const posMap = computeVerticalLayout(
+                          activeRunWf.graph_spec.nodes,
+                          activeRunWf.graph_spec.edges,
+                          false,
+                        );
+                        return activeRunWf.graph_spec.nodes.map((n): KhitFlowNode => {
+                          const hit = traceList.find((tr) => tr.node_id === n.id);
+                          return {
+                            id: n.id,
+                            type: "khitflow",
+                            position: posMap[n.id] || n.position,
+                            data: {
+                              spec: n,
+                              locale,
+                              traceStatus: hit?.status,
+                              traceRoute: hit?.route,
+                            },
+                          };
+                        });
+                      })()
                     : []
                 }
                 edges={
@@ -458,17 +451,28 @@ function ChatWorkspaceInner() {
                           id: e.id,
                           source: e.source,
                           target: e.target,
+                          type: "smoothstep",
                           label: e.route || undefined,
-                          animated: Boolean(e.route),
-                          style: { stroke: "#57534e", strokeWidth: 1.5 },
+                          markerEnd: {
+                            type: MarkerType.ArrowClosed,
+                            width: 14,
+                            height: 14,
+                            color: "#c8c4bc",
+                          },
+                          style: { stroke: "#c8c4bc", strokeWidth: 1.4 },
+                          labelStyle: { fill: "#57534e", fontSize: 11, fontWeight: 500 },
+                          labelBgStyle: { fill: "#ffffff", stroke: "#e7e5e0", strokeWidth: 1 },
+                          labelBgPadding: [7, 3] as [number, number],
+                          labelBgBorderRadius: 6,
                         }),
                       )
                     : []
                 }
                 fitView
+                fitViewOptions={{ padding: 0.28, maxZoom: 1 }}
               >
-                <Background color="#e7e5e4" gap={20} />
-                <Controls />
+                <Background variant={BackgroundVariant.Dots} color="#e5e2dc" gap={20} size={1} />
+                <Controls showInteractive={false} position="bottom-left" />
               </ReactFlow>
             </div>
           </div>

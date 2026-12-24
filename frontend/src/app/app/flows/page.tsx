@@ -1,11 +1,38 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Background, Controls, ReactFlow, type Connection, type Edge, type Node } from "@xyflow/react";
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  MarkerType,
+  ReactFlow,
+  type Connection,
+  type Edge,
+} from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Check, Plus, Save, Trash2, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  Code2,
+  GitBranch,
+  LayoutGrid,
+  Play,
+  Plus,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Workflow,
+} from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import {
+  computeVerticalLayout,
+  KHITFLOW_NODE_TYPES,
+  type KhitFlowNode,
+} from "../../../components/FlowCanvasNode";
 import { useI18n } from "../../../i18n/I18nContext";
 import {
   api,
@@ -14,14 +41,6 @@ import {
   type WorkflowItem,
 } from "../../../lib/api";
 
-const NODE_BADGE: Record<FlowNodeSpec["type"], { label: string; bg: string; border: string }> = {
-  trigger: { label: "Channel Trigger", bg: "#f3f3f1", border: "#d6d3d1" },
-  classifier: { label: "Jev Classifier", bg: "#f0fdfa", border: "#0f766e" },
-  llm_agent: { label: "AI Assistant", bg: "#ffffff", border: "#141413" },
-  approval: { label: "Human Approval", bg: "#fffbeb", border: "#d97706" },
-  reply: { label: "Send Reply", bg: "#f0fdf4", border: "#15803d" },
-};
-
 const MODEL_OPTIONS = [
   "openai/gpt-6-luna",
   "gemini/gemini-3.8-flash",
@@ -29,9 +48,20 @@ const MODEL_OPTIONS = [
   "anthropic/claude-haiku-5-5",
 ];
 
-function createNodeSpec(type: Exclude<FlowNodeSpec["type"], "trigger">, count: number): FlowNodeSpec {
-  const id = `${type}_${count + 1}_${Date.now().toString(36).slice(-3)}`;
-  const pos = { x: 260 + (count % 4) * 180, y: 120 + (count % 3) * 90 };
+const ADD_STEPS = [
+  { type: "classifier" as const, label: "Jev Classifier", icon: GitBranch },
+  { type: "llm_agent" as const, label: "AI Assistant", icon: Sparkles },
+  { type: "approval" as const, label: "Approval Gate", icon: ShieldCheck },
+  { type: "reply" as const, label: "Send Reply", icon: Send },
+];
+
+function createNodeSpec(
+  type: Exclude<FlowNodeSpec["type"], "trigger">,
+  existing: FlowNodeSpec[],
+): FlowNodeSpec {
+  const id = `${type}_${existing.length + 1}_${Date.now().toString(36).slice(-3)}`;
+  const maxY = existing.reduce((m, n) => Math.max(m, n.position.y), 40);
+  const pos = { x: 360, y: maxY + 205 };
 
   if (type === "classifier") {
     return {
@@ -61,7 +91,7 @@ function createNodeSpec(type: Exclude<FlowNodeSpec["type"], "trigger">, count: n
       position: pos,
       llm_agent: {
         model: "openai/gpt-6-luna",
-        system_prompt: "Help the customer clearly and concisely.",
+        system_prompt: "Draft a helpful, concise reply in the customer's language.",
         respond_in_user_language: true,
       },
     };
@@ -75,7 +105,7 @@ function createNodeSpec(type: Exclude<FlowNodeSpec["type"], "trigger">, count: n
       position: pos,
       approval: {
         title: "Staff Review Required",
-        instructions: "Check details and approve or reject before sending.",
+        instructions: "Verify details and approve before sending to the customer.",
       },
     };
   }
@@ -87,6 +117,22 @@ function createNodeSpec(type: Exclude<FlowNodeSpec["type"], "trigger">, count: n
     position: pos,
     reply: { template: "{{last_output}}" },
   };
+}
+
+function summarizeStep(node: FlowNodeSpec): string {
+  if (node.type === "trigger") {
+    return `Runs on ${(node.trigger?.channels || ["telegram"]).join(", ")} messages`;
+  }
+  if (node.type === "classifier") {
+    return node.classifier?.instructions || "Routes message with TypeSafe Jev";
+  }
+  if (node.type === "llm_agent") {
+    return node.llm_agent?.system_prompt || "Generates response with AI model";
+  }
+  if (node.type === "approval") {
+    return node.approval?.instructions || "Pauses for staff approval";
+  }
+  return `Sends ${node.reply?.template || "{{last_output}}"}`;
 }
 
 function AgentCanvasInner() {
@@ -104,25 +150,31 @@ function AgentCanvasInner() {
   const [draftSpec, setDraftSpec] = useState<WorkflowGraphSpec | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"build" | "json">("build");
   const [savedNotice, setSavedNotice] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
-    if (wfQueryId) {
-      setSelectedId(wfQueryId);
-    }
+    if (wfQueryId) setSelectedId(wfQueryId);
   }, [wfQueryId]);
 
   const activeWorkflow: WorkflowItem | undefined =
     workflows.find((w) => w.id === selectedId) || workflows[0];
 
   useEffect(() => {
-    if (activeWorkflow) {
-      setDraftSpec(structuredClone(activeWorkflow.graph_spec));
-      setDirty(false);
-      setSaveError("");
-    }
+    if (!activeWorkflow) return;
+    const cloned = structuredClone(activeWorkflow.graph_spec);
+    const verticalPos = computeVerticalLayout(cloned.nodes, cloned.edges, false);
+    cloned.nodes = cloned.nodes.map((n) => ({
+      ...n,
+      position: verticalPos[n.id] || n.position,
+    }));
+    setDraftSpec(cloned);
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+    setDirty(false);
+    setSaveError("");
   }, [activeWorkflow?.id]);
 
   const toggleMutation = useMutation({
@@ -168,8 +220,33 @@ function AgentCanvasInner() {
 
   const addNode = (type: Exclude<FlowNodeSpec["type"], "trigger">) => {
     updateDraft((prev) => {
-      const nextNode = createNodeSpec(type, prev.nodes.length);
-      return { ...prev, nodes: [...prev.nodes, nextNode] };
+      const nextNode = createNodeSpec(type, prev.nodes);
+      const lastNode = prev.nodes[prev.nodes.length - 1];
+      const nextEdges =
+        lastNode && lastNode.type !== "reply"
+          ? [
+              ...prev.edges,
+              {
+                id: `e_${Date.now().toString(36)}`,
+                source: lastNode.id,
+                target: nextNode.id,
+                route: null,
+              },
+            ]
+          : prev.edges;
+      setSelectedNodeId(nextNode.id);
+      setSelectedEdgeId(null);
+      return { ...prev, nodes: [...prev.nodes, nextNode], edges: nextEdges };
+    });
+  };
+
+  const autoLayout = () => {
+    updateDraft((prev) => {
+      const verticalPos = computeVerticalLayout(prev.nodes, prev.edges, true);
+      return {
+        ...prev,
+        nodes: prev.nodes.map((n) => ({ ...n, position: verticalPos[n.id] || n.position })),
+      };
     });
   };
 
@@ -191,57 +268,42 @@ function AgentCanvasInner() {
 
   const handleConnect = (conn: Connection) => {
     if (!conn.source || !conn.target) return;
-    updateDraft((prev) => {
-      const id = `e_${Date.now().toString(36)}`;
-      return {
-        ...prev,
-        edges: [...prev.edges, { id, source: conn.source!, target: conn.target!, route: null }],
-      };
-    });
+    updateDraft((prev) => ({
+      ...prev,
+      edges: [
+        ...prev.edges,
+        { id: `e_${Date.now().toString(36)}`, source: conn.source!, target: conn.target!, route: null },
+      ],
+    }));
   };
 
-  const rfNodes: Node[] = useMemo(() => {
+  const rfNodes: KhitFlowNode[] = useMemo(() => {
     if (!draftSpec) return [];
-    return draftSpec.nodes.map((n) => {
-      const styleMeta = NODE_BADGE[n.type] || NODE_BADGE.llm_agent;
-      const isSelected = n.id === selectedNodeId;
-      return {
-        id: n.id,
-        position: n.position,
-        data: {
-          label: (
-            <div className="min-w-[165px] text-left">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-                {styleMeta.label}
-              </div>
-              <div className="mt-0.5 text-xs font-bold text-[var(--ink-primary)]">
-                {locale === "my" && n.label_my ? n.label_my : n.label}
-              </div>
-            </div>
-          ),
-        },
-        style: {
-          background: styleMeta.bg,
-          border: `1.5px solid ${isSelected ? "#0f766e" : styleMeta.border}`,
-          boxShadow: isSelected ? "0 0 0 3px rgba(15,118,110,0.16)" : "none",
-          borderRadius: 12,
-          padding: 10,
-        },
-      };
-    });
+    return draftSpec.nodes.map((n) => ({
+      id: n.id,
+      type: "khitflow",
+      position: n.position,
+      data: { spec: n, locale, selected: n.id === selectedNodeId },
+    }));
   }, [draftSpec, locale, selectedNodeId]);
 
   const rfEdges: Edge[] = useMemo(() => {
     if (!draftSpec) return [];
     return draftSpec.edges.map((e) => {
       const isSel = e.id === selectedEdgeId;
+      const stroke = isSel ? "#0f766e" : "#c8c4bc";
       return {
         id: e.id,
         source: e.source,
         target: e.target,
+        type: "smoothstep",
         label: e.route || undefined,
-        animated: Boolean(e.route),
-        style: { stroke: isSel ? "#0f766e" : "#57534e", strokeWidth: isSel ? 2.5 : 1.5 },
+        markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: stroke },
+        style: { stroke, strokeWidth: isSel ? 2 : 1.4 },
+        labelStyle: { fill: isSel ? "#0f766e" : "#57534e", fontSize: 11, fontWeight: 500 },
+        labelBgStyle: { fill: "#ffffff", stroke: isSel ? "#0f766e" : "#e7e5e0", strokeWidth: 1 },
+        labelBgPadding: [7, 3] as [number, number],
+        labelBgBorderRadius: 6,
       };
     });
   }, [draftSpec, selectedEdgeId]);
@@ -250,41 +312,88 @@ function AgentCanvasInner() {
   const selectedEdge = draftSpec?.edges.find((e) => e.id === selectedEdgeId);
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col">
-      {/* Header + Add Node Palette */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-white px-4 py-2.5 sm:px-5">
-        <div className="min-w-0">
-          <h1 className="text-sm font-bold">Agent Canvas</h1>
-          {activeWorkflow && (
-            <p className="truncate text-[11px] text-[var(--ink-muted)]">
-              {locale === "my" && activeWorkflow.name_my
-                ? activeWorkflow.name_my
-                : activeWorkflow.name}
-              {dirty ? " · Unsaved changes" : ""}
-            </p>
-          )}
+    <div className="flex h-full min-h-0 flex-1 flex-col bg-[#fbfaf8]">
+      {/* Minimal Studio Top Bar */}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e7e5e0] bg-white px-4 py-2.5 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#f0fdfa] text-[#0f766e]">
+            <Workflow className="h-3.5 w-3.5" />
+          </span>
+          <select
+            aria-label="Select workflow"
+            value={activeWorkflow?.id || ""}
+            onChange={(e) => setSelectedId(e.target.value)}
+            className="max-w-[230px] cursor-pointer truncate rounded-md border border-transparent bg-transparent py-1 pr-2 text-sm font-semibold text-[#141413] hover:bg-[#f5f5f2] focus:border-[#e7e5e0] focus:outline-none sm:max-w-[320px]"
+          >
+            {workflows.map((wf) => (
+              <option key={wf.id} value={wf.id}>
+                {locale === "my" && wf.name_my ? wf.name_my : wf.name}
+              </option>
+            ))}
+          </select>
+          <span className="hidden rounded-md border border-[#eceae4] bg-[#fafaf8] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#78716c] sm:inline">
+            ADK 2.0
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(["classifier", "llm_agent", "approval", "reply"] as const).map((type) => (
+        {/* Center Build | JSON Switcher */}
+        <div className="hidden items-center gap-1 rounded-lg bg-[#f5f5f2] p-0.5 text-xs md:flex">
+          <button
+            type="button"
+            onClick={() => setViewMode("build")}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
+              viewMode === "build"
+                ? "bg-white text-[#141413] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                : "text-[#78716c] hover:text-[#141413]"
+            }`}
+          >
+            <Sparkles className="h-3 w-3 text-[#0f766e]" />
+            Build
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("json")}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
+              viewMode === "json"
+                ? "bg-white text-[#141413] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                : "text-[#78716c] hover:text-[#141413]"
+            }`}
+          >
+            <Code2 className="h-3 w-3" />
+            JSON
+          </button>
+        </div>
+
+        {/* Right Status + Publish */}
+        <div className="flex items-center gap-2">
+          {dirty && (
+            <span className="rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+              Editing
+            </span>
+          )}
+          {activeWorkflow && (
             <button
-              key={type}
               type="button"
-              onClick={() => addNode(type)}
-              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-rail)] px-2.5 text-[11px] font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
+              onClick={() =>
+                toggleMutation.mutate({ id: activeWorkflow.id, is_active: !activeWorkflow.is_active })
+              }
+              className={`h-8 cursor-pointer rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+                activeWorkflow.is_active
+                  ? "border-[#e7e5e0] bg-[#fafaf8] text-[#141413]"
+                  : "border-[#e7e5e0] bg-white text-[#78716c]"
+              }`}
             >
-              <Plus className="h-3 w-3 text-[var(--accent-jade)]" />
-              <span>{NODE_BADGE[type].label}</span>
+              {activeWorkflow.is_active ? t("flowActive") : t("flowPaused")}
             </button>
-          ))}
+          )}
           {activeWorkflow && draftSpec && (
             <button
               type="button"
               disabled={saveMutation.isPending}
               onClick={() => saveMutation.mutate({ id: activeWorkflow.id, graph_spec: draftSpec })}
-              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--ink-primary)] px-3 text-xs font-semibold text-white hover:bg-black disabled:opacity-50"
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[#141413] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-black disabled:opacity-50"
             >
-              {savedNotice ? <Check className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
+              {savedNotice && <Check className="h-3.5 w-3.5" />}
               {savedNotice ? t("flowSaved") : t("flowSave")}
             </button>
           )}
@@ -297,115 +406,123 @@ function AgentCanvasInner() {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        {/* Workflow list */}
-        <aside className="flex max-h-40 w-full shrink-0 gap-2 overflow-x-auto border-b border-[var(--border-subtle)] bg-[var(--bg-rail)] p-3 md:max-h-none md:w-64 md:flex-col md:overflow-y-auto md:border-b-0 md:border-r">
-          {workflows.map((wf) => {
-            const active = wf.id === activeWorkflow?.id;
-            return (
-              <div
-                key={wf.id}
-                onClick={() => {
-                  setSelectedId(wf.id);
-                  setSelectedNodeId(null);
-                  setSelectedEdgeId(null);
-                }}
-                className={`w-52 shrink-0 cursor-pointer rounded-xl border p-3 transition-colors md:w-full ${
-                  active
-                    ? "border-[var(--accent-jade)] bg-[var(--accent-jade-soft)]"
-                    : "border-[var(--border-subtle)] bg-white hover:border-[var(--border-strong)]"
+      {/* Main Split: Wide Clean Paper Canvas + Docked Right Companion Panel */}
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        {/* Left/Center Canvas */}
+        <div className="relative min-h-[440px] flex-1 bg-[#fbfaf8]">
+          {viewMode === "json" ? (
+            <div className="h-full overflow-auto p-6">
+              <pre className="mx-auto max-w-2xl rounded-xl border border-[#e7e5e0] bg-white p-5 font-mono text-xs leading-relaxed text-[#141413]">
+                {JSON.stringify(draftSpec, null, 2)}
+              </pre>
+            </div>
+          ) : (
+            <ReactFlow
+              className="light"
+              nodeTypes={KHITFLOW_NODE_TYPES}
+              nodes={rfNodes}
+              edges={rfEdges}
+              fitView
+              fitViewOptions={{ padding: 0.28, maxZoom: 1 }}
+              onNodeClick={(_e, node) => {
+                setSelectedNodeId(node.id);
+                setSelectedEdgeId(null);
+              }}
+              onEdgeClick={(_e, edge) => {
+                setSelectedEdgeId(edge.id);
+                setSelectedNodeId(null);
+              }}
+              onPaneClick={() => {
+                setSelectedNodeId(null);
+                setSelectedEdgeId(null);
+              }}
+              onNodeDragStop={(_e, node) => {
+                updateNode(node.id, {
+                  position: { x: Math.round(node.position.x), y: Math.round(node.position.y) },
+                });
+              }}
+              onConnect={handleConnect}
+            >
+              <Background variant={BackgroundVariant.Dots} color="#e5e2dc" gap={20} size={1} />
+              <Controls showInteractive={false} position="bottom-left" />
+            </ReactFlow>
+          )}
+
+          {/* Bottom-right compact Auto-Layout + Visual/JSON toggle (mirrors clean studio footer) */}
+          <div className="absolute bottom-3.5 right-3.5 z-10 flex items-center gap-1.5">
+            {viewMode === "build" && (
+              <button
+                type="button"
+                onClick={autoLayout}
+                title="Auto-align vertical layout"
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#e7e5e0] bg-white px-2.5 text-[11px] font-medium text-[#57534e] shadow-[0_1px_3px_rgba(20,20,19,0.05)] hover:bg-[#f5f5f2] hover:text-[#141413]"
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Align</span>
+              </button>
+            )}
+            <div className="flex items-center rounded-lg border border-[#e7e5e0] bg-white p-0.5 shadow-[0_1px_3px_rgba(20,20,19,0.05)]">
+              <button
+                type="button"
+                onClick={() => setViewMode("build")}
+                aria-label="Visual canvas view"
+                className={`cursor-pointer rounded-md p-1.5 ${
+                  viewMode === "build"
+                    ? "bg-[#f5f5f2] text-[#141413]"
+                    : "text-[#78716c] hover:text-[#141413]"
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-xs font-semibold text-[var(--ink-primary)]">
-                    {locale === "my" && wf.name_my ? wf.name_my : wf.name}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleMutation.mutate({ id: wf.id, is_active: !wf.is_active });
-                    }}
-                    className={`shrink-0 cursor-pointer rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                      wf.is_active
-                        ? "bg-emerald-100 text-[var(--status-ok)]"
-                        : "bg-stone-200 text-[var(--ink-muted)]"
-                    }`}
-                  >
-                    {wf.is_active ? t("flowActive") : t("flowPaused")}
-                  </button>
-                </div>
-                <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
-                  {wf.graph_spec.nodes.length} nodes · ADK 2.0
-                </p>
-              </div>
-            );
-          })}
-        </aside>
+                <Workflow className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("json")}
+                aria-label="JSON spec view"
+                className={`cursor-pointer rounded-md p-1.5 ${
+                  viewMode === "json"
+                    ? "bg-[#f5f5f2] text-[#141413]"
+                    : "text-[#78716c] hover:text-[#141413]"
+                }`}
+              >
+                <Code2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
 
-        {/* Interactive React Flow Canvas */}
-        <div className="relative min-h-[420px] flex-1 bg-white">
-          <ReactFlow
-            nodes={rfNodes}
-            edges={rfEdges}
-            fitView
-            onNodeClick={(_e, node) => {
-              setSelectedNodeId(node.id);
-              setSelectedEdgeId(null);
-            }}
-            onEdgeClick={(_e, edge) => {
-              setSelectedEdgeId(edge.id);
-              setSelectedNodeId(null);
-            }}
-            onPaneClick={() => {
-              setSelectedNodeId(null);
-              setSelectedEdgeId(null);
-            }}
-            onNodeDragStop={(_e, node) => {
-              updateNode(node.id, { position: { x: Math.round(node.position.x), y: Math.round(node.position.y) } });
-            }}
-            onConnect={handleConnect}
-          >
-            <Background color="#e7e5e4" gap={20} />
-            <Controls />
-          </ReactFlow>
-
-          {/* Editable Node Inspector */}
-          {selectedNode && (
-            <div className="absolute bottom-3 left-3 right-3 max-h-[75vh] overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-white p-4 shadow-lg sm:bottom-auto sm:left-auto sm:right-4 sm:top-4 sm:w-80">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase text-[var(--accent-jade)]">
-                  {NODE_BADGE[selectedNode.type].label}
-                </span>
+        {/* Right Docked Companion Panel (Overview + Step Inspector) */}
+        <aside className="flex w-full shrink-0 flex-col border-t border-[#e7e5e0] bg-white lg:w-[350px] lg:border-l lg:border-t-0">
+          {selectedNode ? (
+            <>
+              <div className="flex items-center justify-between border-b border-[#f1f0ec] px-4 py-3">
                 <button
                   type="button"
                   onClick={() => setSelectedNodeId(null)}
-                  className="cursor-pointer rounded p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
-                  aria-label="Close inspector"
+                  className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#57534e] hover:text-[#141413]"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Overview
                 </button>
+                <span className="rounded-md bg-[#f5f5f2] px-2 py-0.5 font-mono text-[10px] font-medium text-[#57534e]">
+                  {selectedNode.type.replace("_", " ")}
+                </span>
               </div>
 
-              <div className="mt-3 space-y-3 text-xs">
+              <div className="flex-1 space-y-3.5 overflow-y-auto p-4 text-xs">
                 <div>
-                  <label className="mb-1 block font-medium text-[var(--ink-secondary)]">
-                    Label (EN)
-                  </label>
+                  <label className="mb-1 block font-medium text-[#57534e]">Step title (EN)</label>
                   <input
                     value={selectedNode.label}
                     onChange={(e) => updateNode(selectedNode.id, { label: e.target.value })}
-                    className="w-full rounded-lg border border-[var(--border-subtle)] px-2.5 py-1.5 focus:border-[var(--accent-jade)] focus:outline-none"
+                    className="w-full rounded-lg border border-[#e7e5e0] px-2.5 py-2 text-[#141413] focus:border-[#0f766e] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-medium text-[var(--ink-secondary)]">
-                    Label (MY)
-                  </label>
+                  <label className="mb-1 block font-medium text-[#57534e]">Step title (MY)</label>
                   <input
                     value={selectedNode.label_my}
                     onChange={(e) => updateNode(selectedNode.id, { label_my: e.target.value })}
-                    className="w-full rounded-lg border border-[var(--border-subtle)] px-2.5 py-1.5 focus:border-[var(--accent-jade)] focus:outline-none"
+                    className="w-full rounded-lg border border-[#e7e5e0] px-2.5 py-2 text-[#141413] focus:border-[#0f766e] focus:outline-none"
                   />
                 </div>
 
@@ -413,9 +530,7 @@ function AgentCanvasInner() {
                   <>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="mb-1 block font-medium text-[var(--ink-secondary)]">
-                          Engine
-                        </label>
+                        <label className="mb-1 block font-medium text-[#57534e]">Engine</label>
                         <select
                           value={selectedNode.classifier.engine}
                           onChange={(e) =>
@@ -426,7 +541,7 @@ function AgentCanvasInner() {
                               },
                             })
                           }
-                          className="w-full rounded-lg border border-[var(--border-subtle)] px-2 py-1.5"
+                          className="w-full rounded-lg border border-[#e7e5e0] bg-white px-2 py-2"
                         >
                           <option value="auto">Auto (Jev)</option>
                           <option value="jev">TypeSafe Jev</option>
@@ -434,9 +549,7 @@ function AgentCanvasInner() {
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1 block font-medium text-[var(--ink-secondary)]">
-                          Type
-                        </label>
+                        <label className="mb-1 block font-medium text-[#57534e]">Mode</label>
                         <select
                           value={selectedNode.classifier.question_type}
                           onChange={(e) =>
@@ -447,17 +560,18 @@ function AgentCanvasInner() {
                               },
                             })
                           }
-                          className="w-full rounded-lg border border-[var(--border-subtle)] px-2 py-1.5"
+                          className="w-full rounded-lg border border-[#e7e5e0] bg-white px-2 py-2"
                         >
                           <option value="choice">Choice</option>
                           <option value="binary">Binary Gate</option>
                         </select>
                       </div>
                     </div>
+
                     {selectedNode.classifier.question_type === "binary" && (
                       <div>
-                        <label className="mb-1 flex justify-between font-medium text-[var(--ink-secondary)]">
-                          <span>Confidence Threshold</span>
+                        <label className="mb-1 flex justify-between font-medium text-[#57534e]">
+                          <span>Confidence threshold</span>
                           <span className="font-mono">
                             {Math.round(selectedNode.classifier.threshold * 100)}%
                           </span>
@@ -476,16 +590,15 @@ function AgentCanvasInner() {
                               },
                             })
                           }
-                          className="w-full accent-[var(--accent-jade)]"
+                          className="w-full accent-[#0f766e]"
                         />
                       </div>
                     )}
+
                     <div>
-                      <label className="mb-1 block font-medium text-[var(--ink-secondary)]">
-                        Instructions
-                      </label>
+                      <label className="mb-1 block font-medium text-[#57534e]">Instructions</label>
                       <textarea
-                        rows={3}
+                        rows={4}
                         value={selectedNode.classifier.instructions}
                         onChange={(e) =>
                           updateNode(selectedNode.id, {
@@ -495,7 +608,7 @@ function AgentCanvasInner() {
                             },
                           })
                         }
-                        className="w-full rounded-lg border border-[var(--border-subtle)] p-2 focus:border-[var(--accent-jade)] focus:outline-none"
+                        className="w-full rounded-lg border border-[#e7e5e0] p-2.5 leading-relaxed focus:border-[#0f766e] focus:outline-none"
                       />
                     </div>
                   </>
@@ -504,9 +617,7 @@ function AgentCanvasInner() {
                 {selectedNode.llm_agent && (
                   <>
                     <div>
-                      <label className="mb-1 block font-medium text-[var(--ink-secondary)]">
-                        Model
-                      </label>
+                      <label className="mb-1 block font-medium text-[#57534e]">Model</label>
                       <select
                         value={selectedNode.llm_agent.model}
                         onChange={(e) =>
@@ -514,7 +625,7 @@ function AgentCanvasInner() {
                             llm_agent: { ...selectedNode.llm_agent!, model: e.target.value },
                           })
                         }
-                        className="w-full rounded-lg border border-[var(--border-subtle)] px-2 py-1.5"
+                        className="w-full rounded-lg border border-[#e7e5e0] bg-white px-2.5 py-2"
                       >
                         {MODEL_OPTIONS.map((m) => (
                           <option key={m} value={m}>
@@ -524,11 +635,9 @@ function AgentCanvasInner() {
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block font-medium text-[var(--ink-secondary)]">
-                        System prompt
-                      </label>
+                      <label className="mb-1 block font-medium text-[#57534e]">Instructions</label>
                       <textarea
-                        rows={3}
+                        rows={4}
                         value={selectedNode.llm_agent.system_prompt}
                         onChange={(e) =>
                           updateNode(selectedNode.id, {
@@ -538,7 +647,7 @@ function AgentCanvasInner() {
                             },
                           })
                         }
-                        className="w-full rounded-lg border border-[var(--border-subtle)] p-2 focus:border-[var(--accent-jade)] focus:outline-none"
+                        className="w-full rounded-lg border border-[#e7e5e0] p-2.5 leading-relaxed focus:border-[#0f766e] focus:outline-none"
                       />
                     </div>
                   </>
@@ -547,9 +656,7 @@ function AgentCanvasInner() {
                 {selectedNode.approval && (
                   <>
                     <div>
-                      <label className="mb-1 block font-medium text-[var(--ink-secondary)]">
-                        Approval title
-                      </label>
+                      <label className="mb-1 block font-medium text-[#57534e]">Approval title</label>
                       <input
                         value={selectedNode.approval.title}
                         onChange={(e) =>
@@ -557,25 +664,40 @@ function AgentCanvasInner() {
                             approval: { ...selectedNode.approval!, title: e.target.value },
                           })
                         }
-                        className="w-full rounded-lg border border-[var(--border-subtle)] px-2.5 py-1.5"
+                        className="w-full rounded-lg border border-[#e7e5e0] px-2.5 py-2"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block font-medium text-[var(--ink-secondary)]">
+                      <label className="mb-1 block font-medium text-[#57534e]">
                         Staff instructions
                       </label>
                       <textarea
-                        rows={2}
+                        rows={3}
                         value={selectedNode.approval.instructions}
                         onChange={(e) =>
                           updateNode(selectedNode.id, {
                             approval: { ...selectedNode.approval!, instructions: e.target.value },
                           })
                         }
-                        className="w-full rounded-lg border border-[var(--border-subtle)] p-2"
+                        className="w-full rounded-lg border border-[#e7e5e0] p-2.5 leading-relaxed"
                       />
                     </div>
                   </>
+                )}
+
+                {selectedNode.reply && (
+                  <div>
+                    <label className="mb-1 block font-medium text-[#57534e]">Reply template</label>
+                    <input
+                      value={selectedNode.reply.template}
+                      onChange={(e) =>
+                        updateNode(selectedNode.id, {
+                          reply: { template: e.target.value },
+                        })
+                      }
+                      className="w-full rounded-lg border border-[#e7e5e0] px-2.5 py-2 font-mono"
+                    />
+                  </div>
                 )}
 
                 {selectedNode.type !== "trigger" && (
@@ -585,36 +707,34 @@ function AgentCanvasInner() {
                     className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 py-2 text-xs font-semibold text-[var(--status-danger)] hover:bg-red-100"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    Delete node
+                    Delete step
                   </button>
                 )}
               </div>
-            </div>
-          )}
-
-          {/* Edge Route Inspector */}
-          {selectedEdge && (
-            <div className="absolute bottom-3 left-3 right-3 rounded-xl border border-[var(--border-subtle)] bg-white p-4 shadow-lg sm:bottom-auto sm:left-auto sm:right-4 sm:top-4 sm:w-72">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase text-[var(--accent-jade)]">
-                  Edge Route
-                </span>
+            </>
+          ) : selectedEdge ? (
+            <>
+              <div className="flex items-center justify-between border-b border-[#f1f0ec] px-4 py-3">
                 <button
                   type="button"
                   onClick={() => setSelectedEdgeId(null)}
-                  className="cursor-pointer rounded p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
+                  className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#57534e] hover:text-[#141413]"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Overview
                 </button>
+                <span className="rounded-md bg-[#f5f5f2] px-2 py-0.5 font-mono text-[10px] font-medium text-[#57534e]">
+                  Branch route
+                </span>
               </div>
-              <div className="mt-3 space-y-3 text-xs">
+              <div className="flex-1 space-y-3.5 p-4 text-xs">
                 <div>
-                  <label className="mb-1 block font-medium text-[var(--ink-secondary)]">
+                  <label className="mb-1 block font-medium text-[#57534e]">
                     Route label (e.g. payment_slip, true, false)
                   </label>
                   <input
                     value={selectedEdge.route || ""}
-                    placeholder="(default edge)"
+                    placeholder="(default connection)"
                     onChange={(e) =>
                       updateDraft((prev) => ({
                         ...prev,
@@ -625,7 +745,7 @@ function AgentCanvasInner() {
                         ),
                       }))
                     }
-                    className="w-full rounded-lg border border-[var(--border-subtle)] px-2.5 py-1.5 font-mono"
+                    className="w-full rounded-lg border border-[#e7e5e0] px-2.5 py-2 font-mono focus:border-[#0f766e] focus:outline-none"
                   />
                 </div>
                 <button
@@ -640,12 +760,111 @@ function AgentCanvasInner() {
                   className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 py-2 text-xs font-semibold text-[var(--status-danger)]"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Delete edge
+                  Delete connection
                 </button>
               </div>
-            </div>
+            </>
+          ) : (
+            /* Default Overview Panel — clean structured outline + Add Step + Ready to test card */
+            <>
+              <div className="flex items-center justify-between border-b border-[#f1f0ec] px-4 py-3">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#141413]">
+                  <Sparkles className="h-3.5 w-3.5 text-[#0f766e]" />
+                  Workflow Summary
+                </div>
+                <span className="text-[11px] text-[#78716c]">
+                  {draftSpec?.nodes.length || 0} steps
+                </span>
+              </div>
+
+              <div className="flex-1 space-y-5 overflow-y-auto p-4">
+                <div>
+                  <p className="text-sm font-semibold text-[#141413]">
+                    {activeWorkflow
+                      ? locale === "my" && activeWorkflow.name_my
+                        ? activeWorkflow.name_my
+                        : activeWorkflow.name
+                      : "Workflow"}
+                  </p>
+                  {activeWorkflow && (
+                    <p className="mt-1 text-xs leading-relaxed text-[#78716c]">
+                      {locale === "my" && activeWorkflow.description_my
+                        ? activeWorkflow.description_my
+                        : activeWorkflow.description}
+                    </p>
+                  )}
+                </div>
+
+                {/* Clickable Step Outline */}
+                <ul className="space-y-2.5">
+                  {(draftSpec?.nodes || []).map((n) => (
+                    <li key={n.id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedNodeId(n.id)}
+                        className="group flex w-full cursor-pointer items-start gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-[#f7f7f5]"
+                      >
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#141413] group-hover:bg-[#0f766e]" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-[#141413]">
+                            {locale === "my" && n.label_my ? n.label_my : n.label}
+                          </p>
+                          <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-[#78716c]">
+                            {summarizeStep(n)}
+                          </p>
+                        </div>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+
+                {/* Clean 2x2 Add Step Palette */}
+                <div className="border-t border-[#f1f0ec] pt-4">
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#78716c]">
+                    Add step
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {ADD_STEPS.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.type}
+                          type="button"
+                          onClick={() => addNode(item.type)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e7e5e0] bg-white px-2.5 py-2 text-left text-[11px] font-medium text-[#141413] transition-colors hover:border-[#d4d0c8] hover:bg-[#fafaf8]"
+                        >
+                          <Plus className="h-3 w-3 text-[#0f766e]" />
+                          <Icon className="h-3 w-3 text-[#57534e]" />
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom "Ready to test" Card */}
+              <div className="border-t border-[#f1f0ec] p-3.5">
+                <div className="rounded-xl border border-[#e7e5e0] bg-[#fafaf8] p-3.5">
+                  <p className="text-xs font-semibold text-[#141413]">Ready to test</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-[#57534e]">
+                    Run a live customer message through ADK 2.0 + TypeSafe Jev. Approval gates pause
+                    automatically before sending.
+                  </p>
+                  <div className="mt-3 flex items-center justify-end gap-2">
+                    <Link
+                      href="/app/chat"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#141413] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-black"
+                    >
+                      <Play className="h-3 w-3" />
+                      Test in Chat
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </>
           )}
-        </div>
+        </aside>
       </div>
     </div>
   );
@@ -655,7 +874,7 @@ export default function FlowsPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-full items-center justify-center text-xs text-[var(--ink-muted)]">
+        <div className="flex h-full items-center justify-center bg-[#fbfaf8] text-xs text-[#78716c]">
           Loading Agent Canvas...
         </div>
       }
