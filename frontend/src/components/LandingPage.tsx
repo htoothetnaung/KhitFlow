@@ -20,7 +20,9 @@ import { useI18n } from "../i18n/I18nContext";
 import { HeroAgentStage } from "./HeroAgentStage";
 import {
   ChannelPillStrip,
+  HandOffCloser,
   LiveBotDeliveryBand,
+  PlayfieldQuadGrid,
   ProposalApprovalStrip,
   ThreePillarsBento,
 } from "./LandingVideoSections";
@@ -470,7 +472,8 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 3-Card Asymmetric Bento + 4-Step Approval Strip (video inspiration, jade/slate palette) */}
+        {/* Playfield 2x2 hairline grid + 3-Card Asymmetric Bento + 4-Step Approval Strip */}
+        <PlayfieldQuadGrid />
         <ThreePillarsBento />
         <ProposalApprovalStrip />
 
@@ -642,8 +645,10 @@ export function LandingPage() {
         {/* Screen 5: 4 Day-1 Showcase Flows + Grouped FAQ Accordion */}
         <section id="templates" className="border-t border-[var(--border-subtle)] bg-white py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="max-w-2xl space-y-2.5">
-              <h2 className="text-3xl font-bold tracking-tight">{t("sectionTemplatesTitle")}</h2>
+            <div className="max-w-xl space-y-2.5">
+              <h2 className="text-balance text-3xl font-bold tracking-tight">
+                {t("sectionTemplatesTitle")}
+              </h2>
               <p className="text-sm text-[var(--ink-secondary)] sm:text-base">
                 {t("sectionTemplatesDesc")}
               </p>
@@ -726,18 +731,8 @@ export function LandingPage() {
               </div>
             </div>
 
-            {/* Calm Dark Close Band */}
-            <div className="mt-20 flex flex-col items-start justify-between gap-6 rounded-2xl bg-[var(--ink-primary)] p-8 text-white sm:flex-row sm:items-center sm:p-10">
-              <h2 className="max-w-xl font-editorial text-3xl font-normal tracking-tight">
-                {t("footerCtaTitle")}
-              </h2>
-              <Link
-                href="/register"
-                className="inline-flex h-11 shrink-0 items-center rounded-full bg-white px-6 text-sm font-semibold text-[var(--ink-primary)] transition-colors hover:bg-stone-100"
-              >
-                {t("footerCtaBtn")}
-              </Link>
-            </div>
+            {/* Playfield-style minimalist email hand-off closer wired to /register */}
+            <HandOffCloser />
           </div>
         </section>
       </main>

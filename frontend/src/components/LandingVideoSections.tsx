@@ -8,8 +8,11 @@ import {
   Layers,
   MessageSquare,
   ShieldCheck,
+  Sparkles,
   Webhook,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
 import { useI18n } from "../i18n/I18nContext";
 
 const CHANNELS_PILL = [
@@ -377,5 +380,170 @@ export function LiveBotDeliveryBand() {
         </div>
       </div>
     </section>
+  );
+}
+
+export function PlayfieldQuadGrid() {
+  const { t } = useI18n();
+  return (
+    <section className="border-t border-[var(--border-subtle)] bg-white py-16 sm:py-20">
+      <div className="mx-auto max-w-5xl px-4 sm:px-6">
+        <div className="grid overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-white md:grid-cols-2">
+          {/* Q1: Coordinator */}
+          <div className="flex flex-col justify-between border-b border-[var(--border-subtle)] p-6 sm:p-8 md:border-r">
+            <div className="mb-6 flex items-center justify-center rounded-xl bg-[var(--bg-rail)] p-5">
+              <div className="grid w-full max-w-xs grid-cols-12 gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-white p-3 text-[11px] shadow-sm">
+                <div className="col-span-5 space-y-1 border-r border-[var(--border-subtle)] pr-2">
+                  <div className="flex items-center gap-1.5 font-semibold">
+                    <span className="flex h-4 w-4 items-center justify-center rounded bg-[var(--ink-primary)] text-[8px] font-bold text-white">
+                      KF
+                    </span>
+                    <span className="truncate">Shop</span>
+                  </div>
+                  <p className="rounded bg-[var(--bg-subtle)] px-1.5 py-1 font-medium">Coordinator</p>
+                  <p className="px-1.5 py-0.5 text-[var(--ink-muted)]">New run</p>
+                  <p className="px-1.5 py-0.5 text-[var(--ink-muted)]">Activity</p>
+                </div>
+                <div className="col-span-7 space-y-2">
+                  <p className="rounded-md bg-[var(--bg-subtle)] px-2 py-1 text-[10px] font-medium">
+                    Verify KBZPay & COD
+                  </p>
+                  <p className="text-[10px] text-[var(--ink-secondary)]">
+                    Started: Slip review{" "}
+                    <span className="font-semibold text-[var(--accent-jade)]">Open</span>
+                  </p>
+                  <p className="text-[10px] text-[var(--ink-secondary)]">
+                    Started: Address gate{" "}
+                    <span className="font-semibold text-[var(--accent-jade)]">Open</span>
+                  </p>
+                </div>
+              </div>
+            </div>
+            <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
+              <strong className="font-semibold text-[var(--ink-primary)]">{t("quad1Label")}</strong>{" "}
+              {t("quad1Desc")}
+            </p>
+          </div>
+
+          {/* Q2: Agent Canvas */}
+          <div className="flex flex-col justify-between border-b border-[var(--border-subtle)] p-6 sm:p-8">
+            <div className="mb-6 flex flex-col items-center justify-center rounded-xl bg-[var(--bg-rail)] p-5 text-[11px]">
+              <div className="flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-white px-3 py-1.5 font-medium shadow-sm">
+                <GitBranch className="h-3.5 w-3.5 text-[var(--accent-jade)]" />
+                <span>Jev Intent Triage</span>
+              </div>
+              <div className="h-3 w-px bg-[var(--border-strong)]" />
+              <div className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-white px-3 py-1.5 font-medium shadow-sm">
+                <Sparkles className="h-3.5 w-3.5 text-[var(--status-warn)]" />
+                <span>Staff Approval Gate</span>
+              </div>
+              <div className="h-3 w-px bg-[var(--border-strong)]" />
+              <div className="flex gap-2">
+                <span className="rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1 text-[10px] font-medium shadow-sm">
+                  GPT-6 Luna
+                </span>
+                <span className="rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-1 text-[10px] font-medium shadow-sm">
+                  Gemini 3.8 Flash
+                </span>
+              </div>
+            </div>
+            <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
+              <strong className="font-semibold text-[var(--ink-primary)]">{t("quad2Label")}</strong>{" "}
+              {t("quad2Desc")}
+            </p>
+          </div>
+
+          {/* Q3: Automations */}
+          <div className="flex flex-col justify-between border-b border-[var(--border-subtle)] p-6 sm:p-8 md:border-b-0 md:border-r">
+            <div className="mb-6 flex items-center justify-center rounded-xl bg-[var(--bg-rail)] p-5">
+              <div className="flex w-full max-w-xs items-start gap-3 rounded-xl border border-[var(--border-subtle)] bg-white p-3.5 shadow-sm">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--ink-primary)] text-[10px] font-bold text-white">
+                  KF
+                </span>
+                <div className="min-w-0 flex-1 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold">KhitFlow</span>
+                    <span className="text-[10px] text-[var(--ink-muted)]">now</span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] font-medium">New KBZPay slip received</p>
+                  <p className="text-[11px] text-[var(--ink-muted)]">
+                    Verification flow paused in Inbox
+                  </p>
+                </div>
+              </div>
+            </div>
+            <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
+              <strong className="font-semibold text-[var(--ink-primary)]">{t("quad3Label")}</strong>{" "}
+              {t("quad3Desc")}
+            </p>
+          </div>
+
+          {/* Q4: Checks & review */}
+          <div className="flex flex-col justify-between p-6 sm:p-8">
+            <div className="mb-6 flex items-center justify-center rounded-xl bg-[var(--bg-rail)] p-5">
+              <div className="w-full max-w-xs space-y-2 rounded-xl border border-[var(--border-subtle)] bg-white p-3.5 text-[11px] shadow-sm">
+                <p className="flex items-center gap-1.5 text-[var(--ink-secondary)]">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[var(--status-ok)]" />
+                  Webhook signature verified
+                </p>
+                <p className="flex items-center gap-1.5 text-[var(--ink-secondary)]">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[var(--status-ok)]" />
+                  Jev confidence threshold met
+                </p>
+                <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5">
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-ok)]" />
+                    Ready to send
+                  </span>
+                  <span className="rounded-md bg-[var(--ink-primary)] px-2.5 py-1 text-[10px] font-semibold text-white">
+                    Approve ⌘↵
+                  </span>
+                </div>
+              </div>
+            </div>
+            <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
+              <strong className="font-semibold text-[var(--ink-primary)]">{t("quad4Label")}</strong>{" "}
+              {t("quad4Desc")}
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function HandOffCloser() {
+  const { t } = useI18n();
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = email.trim();
+    router.push(trimmed ? `/register?email=${encodeURIComponent(trimmed)}` : "/register");
+  };
+
+  return (
+    <div className="mt-20 border-t border-[var(--border-subtle)] pt-16 text-center">
+      <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("closerTitle")}</h2>
+      <form
+        onSubmit={handleSubmit}
+        className="mx-auto mt-6 flex max-w-md flex-col gap-2.5 sm:flex-row"
+      >
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder={t("closerPlaceholder")}
+          className="h-11 flex-1 rounded-full border border-[var(--border-strong)] bg-white px-4 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--ink-primary)] focus:outline-none"
+        />
+        <button
+          type="submit"
+          className="h-11 shrink-0 cursor-pointer rounded-full bg-[var(--ink-primary)] px-6 text-sm font-semibold text-white transition-colors hover:bg-black"
+        >
+          {t("closerBtn")}
+        </button>
+      </form>
+    </div>
   );
 }
