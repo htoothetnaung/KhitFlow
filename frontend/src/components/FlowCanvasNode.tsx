@@ -12,6 +12,7 @@ import {
   Sparkles,
   Zap,
 } from "lucide-react";
+import { memo } from "react";
 import type { FlowEdgeSpec, FlowNodeSpec } from "../lib/api";
 
 export interface FlowCardData extends Record<string, unknown> {
@@ -104,7 +105,10 @@ export function computeVerticalLayout(
   return positions;
 }
 
-export function FlowCanvasNode({ data, selected }: NodeProps<KhitFlowNode>) {
+export const FlowCanvasNode = memo(function FlowCanvasNode({
+  data,
+  selected,
+}: NodeProps<KhitFlowNode>) {
   const { spec, locale, traceStatus, traceRoute } = data;
   const displayLabel = locale === "my" && spec.label_my ? spec.label_my : spec.label;
   const isHighlighted = Boolean(selected || data.selected);
@@ -132,7 +136,7 @@ export function FlowCanvasNode({ data, selected }: NodeProps<KhitFlowNode>) {
 
     return (
       <div
-        className={`relative w-[292px] rounded-xl border bg-white text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition-all duration-150 ${borderClass}`}
+        className={`relative w-[292px] select-none rounded-xl border bg-white text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition-[border-color,box-shadow] duration-100 ${borderClass}`}
       >
         <div className="flex items-center justify-between border-b border-[#f1f0ec] px-3.5 py-2.5">
           <span className="inline-flex items-center gap-1.5 rounded-md border border-[#eceae4] bg-[#fafaf8] px-2 py-0.5 text-[11px] font-medium text-[#141413]">
@@ -161,7 +165,7 @@ export function FlowCanvasNode({ data, selected }: NodeProps<KhitFlowNode>) {
     const modelShort = (spec.llm_agent?.model || "openai/gpt-6-luna").split("/").pop();
     return (
       <div
-        className={`relative w-[292px] rounded-xl border bg-white text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition-all duration-150 ${borderClass}`}
+        className={`relative w-[292px] select-none rounded-xl border bg-white text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition-[border-color,box-shadow] duration-100 ${borderClass}`}
       >
         <Handle type="target" position={Position.Top} />
 
@@ -215,7 +219,7 @@ export function FlowCanvasNode({ data, selected }: NodeProps<KhitFlowNode>) {
 
   return (
     <div
-      className={`relative w-[292px] rounded-xl border bg-white text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition-all duration-150 ${borderClass}`}
+      className={`relative w-[292px] select-none rounded-xl border bg-white text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition-[border-color,box-shadow] duration-100 ${borderClass}`}
     >
       <Handle type="target" position={Position.Top} />
 
@@ -280,7 +284,7 @@ export function FlowCanvasNode({ data, selected }: NodeProps<KhitFlowNode>) {
       {spec.type !== "reply" && <Handle type="source" position={Position.Bottom} />}
     </div>
   );
-}
+});
 
 export const KHITFLOW_NODE_TYPES = {
   khitflow: FlowCanvasNode,

@@ -9,6 +9,7 @@ import {
   ReactFlow,
   type Connection,
   type Edge,
+  type OnNodesChange,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
@@ -27,7 +28,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   computeVerticalLayout,
   KHITFLOW_NODE_TYPES,
@@ -40,6 +41,8 @@ import {
   type WorkflowGraphSpec,
   type WorkflowItem,
 } from "../../../lib/api";
+
+const FIT_VIEW_OPTIONS = { padding: 0.28, maxZoom: 1 };
 
 const MODEL_OPTIONS = [
   "openai/gpt-6-luna",
@@ -148,6 +151,7 @@ function AgentCanvasInner() {
 
   const [selectedId, setSelectedId] = useState<string>("");
   const [draftSpec, setDraftSpec] = useState<WorkflowGraphSpec | null>(null);
+  const [rfNodes, setRfNodes] = useState<KhitFlowNode[]>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"build" | "json">("build");
@@ -266,26 +270,100 @@ function AgentCanvasInner() {
     setSelectedNodeId(null);
   };
 
-  const handleConnect = (conn: Connection) => {
+  const handleConnect = useCallback((conn: Connection) => {
     if (!conn.source || !conn.target) return;
-    updateDraft((prev) => ({
-      ...prev,
-      edges: [
-        ...prev.edges,
-        { id: `e_${Date.now().toString(36)}`, source: conn.source!, target: conn.target!, route: null },
-      ],
-    }));
-  };
+    setDraftSpec((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        edges: [
+          ...prev.edges,
+          { id: `e_${Date.now().toString(36)}`, source: conn.source!, target: conn.target!, route: null },
+        ],
+      };
+    });
+    setDirty(true);
+    setSaveError("");
+  }, []);
 
-  const rfNodes: KhitFlowNode[] = useMemo(() => {
-    if (!draftSpec) return [];
-    return draftSpec.nodes.map((n) => ({
-      id: n.id,
-      type: "khitflow",
-      position: n.position,
-      data: { spec: n, locale, selected: n.id === selectedNodeId },
-    }));
-  }, [draftSpec, locale, selectedNodeId]);
+  // Sync draftSpec / locale changes into React Flow's node state while preserving measured/drag state
+  useEffect(() => {
+    if (!draftSpec) {
+      setRfNodes([]);
+      return;
+    }
+    setRfNodes((prev) => {
+      const prevById = new Map(prev.map((n) => [n.id, n]));
+      return draftSpec.nodes.map((n) => {
+        const existing = prevById.get(n.id);
+        if (
+          existing &&
+          existing.data.spec === n &&
+          existing.data.locale === locale &&
+          (existing.dragging ||
+            (existing.position.x === n.position.x && existing.position.y === n.position.y))
+        ) {
+          return existing;
+        }
+        return {
+          ...(existing || {}),
+          id: n.id,
+          type: "khitflow",
+          position: existing?.dragging ? existing.position : n.position,
+          data:
+            existing && existing.data.spec === n && existing.data.locale === locale
+              ? existing.data
+              : { spec: n, locale },
+        };
+      });
+    });
+  }, [draftSpec, locale]);
+
+  // Sync selection highlight without rebuilding node data or resetting positions
+  useEffect(() => {
+    setRfNodes((prev) => {
+      let changed = false;
+      const next = prev.map((n) => {
+        const shouldSelect = n.id === selectedNodeId;
+        if (Boolean(n.selected) === shouldSelect) return n;
+        changed = true;
+        return { ...n, selected: shouldSelect };
+      });
+      return changed ? next : prev;
+    });
+  }, [selectedNodeId]);
+
+  const onNodesChange: OnNodesChange<KhitFlowNode> = useCallback((changes) => {
+    setRfNodes((prev) => changes.applyTo(prev));
+  }, []);
+
+  const onNodeDragStop = useCallback((_e: unknown, node: KhitFlowNode) => {
+    const rounded = { x: Math.round(node.position.x), y: Math.round(node.position.y) };
+    setDraftSpec((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        nodes: prev.nodes.map((n) => (n.id === node.id ? { ...n, position: rounded } : n)),
+      };
+    });
+    setDirty(true);
+    setSaveError("");
+  }, []);
+
+  const onNodeClick = useCallback((_e: unknown, node: KhitFlowNode) => {
+    setSelectedNodeId(node.id);
+    setSelectedEdgeId(null);
+  }, []);
+
+  const onEdgeClick = useCallback((_e: unknown, edge: Edge) => {
+    setSelectedEdgeId(edge.id);
+    setSelectedNodeId(null);
+  }, []);
+
+  const onPaneClick = useCallback(() => {
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+  }, []);
 
   const rfEdges: Edge[] = useMemo(() => {
     if (!draftSpec) return [];
@@ -418,30 +496,21 @@ function AgentCanvasInner() {
             </div>
           ) : (
             <ReactFlow
+              key={activeWorkflow?.id || "canvas"}
               className="light"
               nodeTypes={KHITFLOW_NODE_TYPES}
               nodes={rfNodes}
               edges={rfEdges}
               fitView
-              fitViewOptions={{ padding: 0.28, maxZoom: 1 }}
-              onNodeClick={(_e, node) => {
-                setSelectedNodeId(node.id);
-                setSelectedEdgeId(null);
-              }}
-              onEdgeClick={(_e, edge) => {
-                setSelectedEdgeId(edge.id);
-                setSelectedNodeId(null);
-              }}
-              onPaneClick={() => {
-                setSelectedNodeId(null);
-                setSelectedEdgeId(null);
-              }}
-              onNodeDragStop={(_e, node) => {
-                updateNode(node.id, {
-                  position: { x: Math.round(node.position.x), y: Math.round(node.position.y) },
-                });
-              }}
+              fitViewOptions={FIT_VIEW_OPTIONS}
+              onNodesChange={onNodesChange}
+              onNodeClick={onNodeClick}
+              onEdgeClick={onEdgeClick}
+              onPaneClick={onPaneClick}
+              onNodeDragStop={onNodeDragStop}
               onConnect={handleConnect}
+              panOnScroll
+              selectionOnDrag={false}
             >
               <Background variant={BackgroundVariant.Dots} color="#e5e2dc" gap={20} size={1} />
               <Controls showInteractive={false} position="bottom-left" />

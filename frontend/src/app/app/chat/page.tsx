@@ -417,8 +417,13 @@ function ChatWorkspaceInner() {
             </div>
             <div className="flex-1 bg-[#fbfaf8]">
               <ReactFlow
+                key={activeRunWf?.id || "preview"}
                 className="light"
                 nodeTypes={KHITFLOW_NODE_TYPES}
+                nodesDraggable={false}
+                nodesConnectable={false}
+                elementsSelectable={false}
+                panOnScroll
                 nodes={
                   activeRunWf
                     ? (() => {
