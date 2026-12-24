@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Lint & Format Check
+        run: uv run ruff check .
+      - name: Static Security Scan (Bandit)
+        run: uv run bandit -r app -ll
+      - name: Run Backend Tests (ADK 2.0 + Jev + Webhooks)
+        run: uv run pytest -v
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Unit Tests
+        run: npm test
+      - name: Production Build
+        run: npm run build
+
+  container-security:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker images
+        run: |
+          docker build -t khitflow-backend:ci ./backend
+          docker build -t khitflow-frontend:ci ./frontend
+      - name: Trivy Scan (Backend)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: khitflow-backend:ci
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+      - name: Trivy Scan (Frontend)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: khitflow-frontend:ci
+          severity: CRITICAL,HIGH
+          exit-code: "1"

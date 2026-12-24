@@ -1,0 +1,51 @@
+name: CD (Multi-Cloud Release)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Cloud target to deploy"
+        required: true
+        type: choice
+        options:
+          - gcp-cloud-run
+          - aws-ecs
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy-gcp:
+    if: ${{ inputs.target == 'gcp-cloud-run' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Build & Deploy Backend to Cloud Run
+        run: |
+          gcloud run deploy khitflow-backend \
+            --source ./backend \
+            --region ${{ vars.GCP_REGION || 'asia-southeast1' }} \
+            --project ${{ vars.GCP_PROJECT_ID }} \
+            --allow-unauthenticated
+
+  deploy-aws:
+    if: ${{ inputs.target == 'aws-ecs' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
+      - name: Login to ECR & Push Backend
+        run: |
+          aws ecr get-login-password | docker login --username AWS --password-stdin ${{ vars.AWS_ECR_REGISTRY }}
+          docker build -t ${{ vars.AWS_ECR_REGISTRY }}/khitflow-backend:${{ github.sha }} ./backend
+          docker push ${{ vars.AWS_ECR_REGISTRY }}/khitflow-backend:${{ github.sha }}
+          aws ecs update-service --cluster khitflow --service khitflow-backend --force-new-deployment
