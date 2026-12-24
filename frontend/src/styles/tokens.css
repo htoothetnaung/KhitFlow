@@ -1,9 +1,11 @@
 @import "tailwindcss";
 
 :root {
-  --bg-ground: #fafaf9;
+  --bg-ground: #ffffff;
+  --bg-rail: #f7f7f5;
   --bg-surface: #ffffff;
-  --bg-subtle: #f3f2ee;
+  --bg-subtle: #f3f3f1;
+  --bg-hover: #efefec;
   --ink-primary: #141413;
   --ink-secondary: #57534e;
   --ink-muted: #78716c;
@@ -14,10 +16,15 @@
   --accent-jade-soft: #f0fdfa;
   --accent-jade-border: #99f6e4;
   --status-ok: #15803d;
-  --status-warn: #b45309;
+  --status-ok-bg: #f0fdf4;
+  --status-working: #2563eb;
+  --status-working-bg: #eff6ff;
+  --status-warn: #d97706;
   --status-warn-bg: #fffbeb;
   --status-danger: #b91c1c;
+  --status-danger-bg: #fef2f2;
   --font-sans: "Plus Jakarta Sans", "Noto Sans Myanmar", system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader", "Noto Sans Myanmar", Georgia, serif;
 }
 
 html {
@@ -39,10 +46,15 @@ body {
   overflow-x: hidden;
 }
 
+.font-editorial {
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+}
+
 @keyframes heroEnter {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -51,15 +63,75 @@ body {
 }
 
 .hero-enter {
-  animation: heroEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: heroEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-enter-delay {
+  animation: heroEnter 0.65s 0.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Converging agent flock motion */
+@keyframes swarmDrift {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(var(--rot, 0deg));
+  }
+  50% {
+    transform: translate3d(var(--dx, 14px), var(--dy, -8px), 0) rotate(calc(var(--rot, 0deg) + 8deg));
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(var(--rot, 0deg));
+  }
+}
+
+@keyframes swarmAdvance {
+  0% {
+    opacity: 0;
+    transform: translate3d(-40px, var(--start-y, 0px), 0) scale(0.85);
+  }
+  20% {
+    opacity: 0.92;
+  }
+  75% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(18px, 0px, 0) scale(0.96);
+  }
+}
+
+.swarm-glyph {
+  animation: swarmDrift var(--dur, 4.2s) var(--delay, 0s) ease-in-out infinite;
+  will-change: transform;
+}
+
+.swarm-stream {
+  animation: swarmAdvance var(--dur, 5.2s) var(--delay, 0s) cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes handFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-6px, -4px, 0);
+  }
+}
+
+.hand-float {
+  animation: handFloat 6s ease-in-out infinite;
+  will-change: transform;
 }
 
 @keyframes signalPulse {
   0%, 100% {
     opacity: 0.35;
+    transform: scale(0.92);
   }
   50% {
     opacity: 1;
+    transform: scale(1.08);
   }
 }
 
@@ -67,9 +139,25 @@ body {
   animation: signalPulse 2.8s ease-in-out infinite;
 }
 
+@keyframes dashFlow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.dash-flow {
+  stroke-dasharray: 5 7;
+  animation: dashFlow 1.8s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero-enter,
-  .signal-pulse {
+  .hero-enter-delay,
+  .swarm-glyph,
+  .swarm-stream,
+  .hand-float,
+  .signal-pulse,
+  .dash-flow {
     animation: none;
   }
 }
