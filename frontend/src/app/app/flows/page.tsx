@@ -1,10 +1,12 @@
+"use client";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Background, Controls, ReactFlow, type Edge, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Check, Save } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useI18n } from "../i18n/I18nContext";
-import { api, type FlowNodeSpec, type WorkflowItem } from "../lib/api";
+import { useI18n } from "../../../i18n/I18nContext";
+import { api, type FlowNodeSpec, type WorkflowItem } from "../../../lib/api";
 
 const NODE_BADGE: Record<string, { label: string; bg: string; border: string }> = {
   trigger: { label: "Channel Trigger", bg: "#f3f2ee", border: "#d6d3d1" },
@@ -14,7 +16,7 @@ const NODE_BADGE: Record<string, { label: string; bg: string; border: string }> 
   reply: { label: "Send Reply", bg: "#f0fdf4", border: "#15803d" },
 };
 
-export function FlowsPage() {
+export default function FlowsPage() {
   const { locale, t } = useI18n();
   const qc = useQueryClient();
   const { data: workflows = [] } = useQuery({

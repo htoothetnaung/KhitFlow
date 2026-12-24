@@ -7,7 +7,7 @@ KhitFlow pairs a **simple direct agent chat** with a **simplified visual flow ca
 ## Architecture
 
 ```text
-Landing Page & SME Workspace (React 19 + TS + Vite 8 + Tailwind 4 + @xyflow/react)
+Landing Page & SME Workspace (Next.js 16 + TS + Tailwind 4 + @xyflow/react)
         │
         ▼
 FastAPI + Pydantic v2 Backend (Argon2id + JWT/HttpOnly Cookie + Workspace RBAC)
@@ -26,7 +26,7 @@ FastAPI + Pydantic v2 Backend (Argon2id + JWT/HttpOnly Cookie + Workspace RBAC)
 cp .env.example .env
 docker compose up --build
 ```
-- Frontend & Landing Page: `http://localhost:5173` (or `http://localhost:8080` in Docker)
+- Frontend & Landing Page: `http://localhost:3000` (or `http://localhost:8080` in Docker)
 - Backend API & OpenAPI Docs: `http://localhost:8000/docs`
 
 ### 2. Local Dev (uv + npm)
@@ -48,7 +48,7 @@ cd frontend && npm install && npm run dev
 
 ## Repository Map
 - `backend/` — FastAPI + Pydantic v2 + Google ADK 2.0 + TypeSafe Jev + LiteLLM + PostgreSQL
-- `frontend/` — React 19 + TypeScript + Vite 8 + Tailwind 4 (Landing Page + Optimistic SME Workspace)
+- `frontend/` — Next.js 16 (App Router) + TypeScript + Tailwind 4 (Landing Page + Optimistic SME Workspace)
 - `infra/` — Cloud-portable Terraform IaC for **GCP Cloud Run** and **AWS ECS Fargate**
 - `.github/workflows/` — Production CI (lint, typecheck, tests, Bandit, pip-audit, npm audit, Trivy) & multi-cloud CD
 - `human_docs/` — Founder-reviewable product, architecture, code design, and competitor analysis docs

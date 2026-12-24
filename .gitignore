@@ -11,10 +11,12 @@ __pycache__/
 
 # Node / Frontend
 node_modules/
+.next/
+out/
 dist/
 build/
-.vite/
 coverage/
+next-env.d.ts
 
 # Env & Secrets
 .env

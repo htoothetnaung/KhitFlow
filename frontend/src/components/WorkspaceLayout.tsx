@@ -1,21 +1,41 @@
+"use client";
+
 import { useQuery } from "@tanstack/react-query";
 import { Globe, Inbox, LogOut, MessageSquare, Plug, Workflow } from "lucide-react";
-import { NavLink, Outlet, useNavigate } from "react-router";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, type ReactNode } from "react";
 import { useI18n } from "../i18n/I18nContext";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
 
-export function WorkspaceLayout() {
+export function WorkspaceLayout({ children }: { children: ReactNode }) {
   const { locale, toggleLocale, t } = useI18n();
-  const { user, signOut } = useAuth();
-  const navigate = useNavigate();
+  const { user, loading, signOut } = useAuth();
+  const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.replace("/login");
+    }
+  }, [loading, user, router]);
 
   const { data: approvals = [] } = useQuery({
     queryKey: ["approvals"],
     queryFn: api.listApprovals,
     refetchInterval: 8000,
+    enabled: Boolean(user),
   });
   const pendingCount = approvals.filter((a) => a.status === "pending").length;
+
+  if (loading || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-[var(--ink-muted)]">
+        Loading KhitFlow...
+      </div>
+    );
+  }
 
   const navItems = [
     { to: "/app/chat", label: t("wsChat"), icon: MessageSquare, badge: 0 },
@@ -34,24 +54,23 @@ export function WorkspaceLayout() {
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-bold">KhitFlow</p>
-            <p className="truncate text-xs text-[var(--ink-muted)]">{user?.workspace_name}</p>
+            <p className="truncate text-xs text-[var(--ink-muted)]">{user.workspace_name}</p>
           </div>
         </div>
 
         <nav className="flex-1 space-y-1 p-3">
           {navItems.map((item) => {
             const Icon = item.icon;
+            const isActive = pathname === item.to || pathname.startsWith(`${item.to}/`);
             return (
-              <NavLink
+              <Link
                 key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  `flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                    isActive
-                      ? "bg-[var(--accent-jade-soft)] text-[var(--accent-jade)]"
-                      : "text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
-                  }`
-                }
+                href={item.to}
+                className={`flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                  isActive
+                    ? "bg-[var(--accent-jade-soft)] text-[var(--accent-jade)]"
+                    : "text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                }`}
               >
                 <span className="flex items-center gap-2.5">
                   <Icon className="h-4 w-4" />
@@ -62,7 +81,7 @@ export function WorkspaceLayout() {
                     {item.badge}
                   </span>
                 )}
-              </NavLink>
+              </Link>
             );
           })}
         </nav>
@@ -80,7 +99,7 @@ export function WorkspaceLayout() {
             type="button"
             onClick={async () => {
               await signOut();
-              navigate("/");
+              router.push("/");
             }}
             className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
           >
@@ -91,9 +110,7 @@ export function WorkspaceLayout() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Outlet />
-      </div>
+      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>
   );
 }

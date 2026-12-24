@@ -1,5 +1,7 @@
+"use client";
+
 import { useState } from "react";
-import { Link } from "react-router";
+import Link from "next/link";
 import {
   CheckCircle2,
   GitBranch,
@@ -113,7 +115,7 @@ export function LandingPage() {
       {/* Navigation */}
       <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-ground)]/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Link to="/" className="flex items-center gap-2.5">
+          <Link href="/" className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-jade)] text-sm font-bold text-white">
               KF
             </span>
@@ -143,13 +145,13 @@ export function LandingPage() {
               {locale === "en" ? "မြန်မာ" : "EN"}
             </button>
             <Link
-              to="/login"
+              href="/login"
               className="hidden rounded-lg px-3 py-2 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)] sm:inline-block"
             >
               {t("navSignIn")}
             </Link>
             <Link
-              to="/register"
+              href="/register"
               className="rounded-lg bg-[var(--accent-jade)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-jade-hover)]"
             >
               {t("navStart")}
@@ -171,13 +173,13 @@ export function LandingPage() {
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
-                to="/register"
+                href="/register"
                 className="inline-flex items-center justify-center rounded-lg bg-[var(--accent-jade)] px-5 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 hover:bg-[var(--accent-jade-hover)]"
               >
                 {t("heroPrimaryCta")}
               </Link>
               <Link
-                to="/login"
+                href="/login"
                 className="inline-flex items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-3 text-sm font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
               >
                 {t("heroSecondaryCta")}
@@ -403,7 +405,7 @@ export function LandingPage() {
             <div className="mt-16 flex flex-col items-start justify-between gap-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--ink-primary)] p-8 text-white sm:flex-row sm:items-center">
               <h2 className="max-w-xl text-2xl font-bold tracking-tight">{t("footerCtaTitle")}</h2>
               <Link
-                to="/register"
+                href="/register"
                 className="shrink-0 rounded-lg bg-[var(--accent-jade)] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-jade-hover)]"
               >
                 {t("footerCtaBtn")}

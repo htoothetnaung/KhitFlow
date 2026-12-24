@@ -27,7 +27,7 @@
 cd backend && uv run ruff check . && uv run bandit -r app && uv run pytest -v
 
 # Frontend typecheck, tests, and production build
-cd frontend && npx tsc --noEmit && npm test && npm run build
+cd frontend && npm run typecheck && npm test && npm run build
 
 # Container compose check
 docker compose config

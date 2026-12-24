@@ -1,9 +1,11 @@
+"use client";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock, XCircle } from "lucide-react";
-import { useI18n } from "../i18n/I18nContext";
-import { api, type ApprovalItem } from "../lib/api";
+import { useI18n } from "../../../i18n/I18nContext";
+import { api, type ApprovalItem } from "../../../lib/api";
 
-export function InboxPage() {
+export default function InboxPage() {
   const { t } = useI18n();
   const qc = useQueryClient();
 

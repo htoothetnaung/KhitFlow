@@ -1,5 +1,8 @@
+"use client";
+
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Globe } from "lucide-react";
 import { useI18n } from "../i18n/I18nContext";
 import { api } from "../lib/api";
@@ -8,7 +11,7 @@ import { useAuth } from "../lib/AuthContext";
 export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const { locale, toggleLocale, t } = useI18n();
   const { setSession } = useAuth();
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -33,7 +36,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             })
           : await api.login({ email, password });
       setSession(resp.access_token, resp.user);
-      navigate("/app/chat");
+      router.push("/app/chat");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");
     } finally {
@@ -45,7 +48,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
     <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--bg-ground)] px-4 py-12">
       <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8">
         <div className="mb-6 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
+          <Link href="/" className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-jade)] text-sm font-bold text-white">
               KF
             </span>
@@ -145,11 +148,11 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
 
         <div className="mt-5 text-center text-xs text-[var(--ink-secondary)]">
           {mode === "register" ? (
-            <Link to="/login" className="font-semibold text-[var(--accent-jade)] hover:underline">
+            <Link href="/login" className="font-semibold text-[var(--accent-jade)] hover:underline">
               {t("authSwitchToLogin")}
             </Link>
           ) : (
-            <Link to="/register" className="font-semibold text-[var(--accent-jade)] hover:underline">
+            <Link href="/register" className="font-semibold text-[var(--accent-jade)] hover:underline">
               {t("authSwitchToRegister")}
             </Link>
           )}

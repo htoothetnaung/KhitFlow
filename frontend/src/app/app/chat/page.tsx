@@ -1,9 +1,11 @@
+"use client";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GitBranch, Send, ShieldAlert } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router";
-import { useI18n } from "../i18n/I18nContext";
-import { api, type TraceEvent } from "../lib/api";
+import Link from "next/link";
+import { useI18n } from "../../../i18n/I18nContext";
+import { api, type TraceEvent } from "../../../lib/api";
 
 interface ChatBubble {
   id: string;
@@ -37,7 +39,7 @@ const QUICK_PROMPTS = [
   },
 ];
 
-export function ChatPage() {
+export default function ChatPage() {
   const { locale, t } = useI18n();
   const qc = useQueryClient();
   const { data: workflows = [] } = useQuery({
@@ -199,7 +201,7 @@ export function ChatPage() {
                     {locale === "my" ? "Inbox တွင် ဝန်ထမ်းအတည်ပြုရန် စောင့်နေသည်" : "Paused for Staff Approval"}
                   </span>
                   <Link
-                    to="/app/inbox"
+                    href="/app/inbox"
                     className="font-semibold text-[var(--accent-jade)] underline"
                   >
                     {t("wsInbox")}

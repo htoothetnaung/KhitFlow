@@ -1,3 +1,5 @@
+"use client";
+
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { translations, type Locale, type TranslationKey } from "./translations";
 
@@ -11,15 +13,22 @@ interface I18nContextValue {
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() => {
-    const saved = localStorage.getItem("khitflow_locale");
-    return saved === "my" ? "my" : "en";
-  });
+  const [locale, setLocaleState] = useState<Locale>("en");
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
+    const saved = localStorage.getItem("khitflow_locale");
+    if (saved === "my" || saved === "en") {
+      setLocaleState(saved);
+    }
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
     document.documentElement.lang = locale;
     localStorage.setItem("khitflow_locale", locale);
-  }, [locale]);
+  }, [locale, hydrated]);
 
   const setLocale = (loc: Locale) => setLocaleState(loc);
   const toggleLocale = () => setLocaleState((prev) => (prev === "en" ? "my" : "en"));

@@ -1,10 +1,12 @@
+"use client";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
-import { useI18n } from "../i18n/I18nContext";
-import { api, type ChannelItem } from "../lib/api";
+import { useI18n } from "../../../i18n/I18nContext";
+import { api, type ChannelItem } from "../../../lib/api";
 
-export function ChannelsPage() {
+export default function ChannelsPage() {
   const { t } = useI18n();
   const qc = useQueryClient();
   const { data: channels = [] } = useQuery({
