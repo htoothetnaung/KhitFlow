@@ -1,0 +1,24 @@
+{
+  "name": "khitflow_day1_eval",
+  "description": "ADK evaluation baseline for KhitFlow bilingual Myanmar/English SME workflows",
+  "thresholds": {
+    "tool_trajectory_avg_score": 0.9,
+    "response_match_score": 0.8
+  },
+  "cases": [
+    {
+      "id": "retail_high_value_kbzpay",
+      "workflow": "Online Shop Order & KBZPay Verification",
+      "input": "KBZPay နဲ့ 150,000 MMK ငွေလွှဲစလစ်ပို့လိုက်ပါတယ်",
+      "expected_route": "payment_slip",
+      "expected_status": "waiting_approval"
+    },
+    {
+      "id": "logistics_incomplete_address",
+      "workflow": "Logistics COD & Myanmar Address Gate",
+      "input": "ပစ္စည်းပို့ပေးပါ",
+      "expected_route": "false",
+      "expected_status": "completed"
+    }
+  ]
+}

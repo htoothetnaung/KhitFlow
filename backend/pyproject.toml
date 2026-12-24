@@ -1,0 +1,43 @@
+[project]
+name = "khitflow-backend"
+version = "0.1.0"
+description = "KhitFlow bilingual AI automation platform backend (FastAPI + Google ADK 2.0 + TypeSafe Jev + LiteLLM)"
+requires-python = ">=3.11"
+dependencies = [
+    "alembic>=1.20.1",
+    "aiosqlite>=0.21.0",
+    "asyncpg>=0.32.0",
+    "cryptography>=44.0.0",
+    "email-validator>=2.2.0",
+    "fastapi>=0.168.4",
+    "google-adk>=2.17.1",
+    "httpx>=0.29.0",
+    "litellm>=1.115.0",
+    "pwdlib[argon2]>=0.4.2",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "bandit>=1.9.4",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=0.25.0",
+    "ruff>=0.17.8",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S"]
+ignore = ["B008", "E501", "S101", "S105", "S106"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["."]
+testpaths = ["tests"]
