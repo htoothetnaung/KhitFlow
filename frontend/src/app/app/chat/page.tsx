@@ -1,6 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Background, Controls, ReactFlow, type Edge, type Node } from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
 import {
   ArrowLeft,
   ArrowUp,
@@ -12,6 +14,7 @@ import {
   ShieldCheck,
   XCircle,
 } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useI18n } from "../../../i18n/I18nContext";
@@ -86,6 +89,7 @@ function ChatWorkspaceInner() {
     workflowId: string;
   } | null>(null);
   const [showChecks, setShowChecks] = useState(false);
+  const [rightTab, setRightTab] = useState<"conversation" | "canvas">("conversation");
 
   useEffect(() => {
     if (wfParam) {
@@ -334,8 +338,8 @@ function ChatWorkspaceInner() {
           mobileShowDetail ? "flex" : "hidden md:flex"
         } min-w-0 flex-1 flex-col bg-white`}
       >
-        {/* Top bar */}
-        <header className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3 sm:px-6">
+        {/* Top bar with Conversation | Agent Canvas segmented tab */}
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-2.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -355,12 +359,121 @@ function ChatWorkspaceInner() {
                   : t("wsCoordinator")}
             </h2>
           </div>
-          <span className="hidden shrink-0 items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-secondary)] sm:inline-flex">
-            <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-jade)]" />
-            ADK 2.0 + Jev
-          </span>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-rail)] p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setRightTab("conversation")}
+                className={`cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors ${
+                  rightTab === "conversation"
+                    ? "bg-white text-[var(--ink-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                Conversation
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightTab("canvas")}
+                className={`cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors ${
+                  rightTab === "canvas"
+                    ? "bg-white text-[var(--accent-jade)] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                Agent Canvas
+              </button>
+            </div>
+          </div>
         </header>
 
+        {rightTab === "canvas" ? (
+          <div className="relative flex min-h-0 flex-1 flex-col bg-white">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-rail)] px-5 py-2 text-xs">
+              <span className="text-[var(--ink-secondary)]">
+                Live ADK 2.0 graph
+                {activeRun ? ` · highlighting ${traceList.length} executed steps` : ""}
+              </span>
+              {activeRunWf && (
+                <Link
+                  href={`/app/flows?wf=${activeRunWf.id}`}
+                  className="font-semibold text-[var(--accent-jade)] hover:underline"
+                >
+                  Open full editor →
+                </Link>
+              )}
+            </div>
+            <div className="flex-1">
+              <ReactFlow
+                nodes={
+                  activeRunWf
+                    ? activeRunWf.graph_spec.nodes.map((n): Node => {
+                        const hit = traceList.find((tr) => tr.node_id === n.id);
+                        const border =
+                          hit?.status === "paused"
+                            ? "#d97706"
+                            : hit
+                              ? "#0f766e"
+                              : "#d6d3d1";
+                        const bg =
+                          hit?.status === "paused"
+                            ? "#fffbeb"
+                            : hit
+                              ? "#f0fdfa"
+                              : "#ffffff";
+                        return {
+                          id: n.id,
+                          position: n.position,
+                          data: {
+                            label: (
+                              <div className="min-w-[155px] text-left">
+                                <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                                  {n.type}
+                                </div>
+                                <div className="mt-0.5 text-xs font-bold text-[var(--ink-primary)]">
+                                  {locale === "my" && n.label_my ? n.label_my : n.label}
+                                </div>
+                                {hit?.route && (
+                                  <div className="mt-1 font-mono text-[10px] font-semibold text-[var(--accent-jade)]">
+                                    → {hit.route}
+                                  </div>
+                                )}
+                              </div>
+                            ),
+                          },
+                          style: {
+                            background: bg,
+                            border: `1.5px solid ${border}`,
+                            borderRadius: 12,
+                            padding: 10,
+                          },
+                        };
+                      })
+                    : []
+                }
+                edges={
+                  activeRunWf
+                    ? activeRunWf.graph_spec.edges.map(
+                        (e): Edge => ({
+                          id: e.id,
+                          source: e.source,
+                          target: e.target,
+                          label: e.route || undefined,
+                          animated: Boolean(e.route),
+                          style: { stroke: "#57534e", strokeWidth: 1.5 },
+                        }),
+                      )
+                    : []
+                }
+                fitView
+              >
+                <Background color="#e7e5e4" gap={20} />
+                <Controls />
+              </ReactFlow>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Scrollable detail thread */}
         <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8">
           <div className="mx-auto max-w-2xl space-y-5">
@@ -419,9 +532,13 @@ function ChatWorkspaceInner() {
                           +{traceList.filter((tr) => tr.status !== "error").length}
                         </span>
                       </span>
-                      <span className="rounded-md border border-[var(--border-subtle)] bg-white px-2 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
-                        ADK 2.0 Trace
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setRightTab("canvas")}
+                        className="cursor-pointer rounded-md border border-[var(--border-subtle)] bg-white px-2 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-jade)] hover:text-[var(--accent-jade)]"
+                      >
+                        View canvas
+                      </button>
                     </div>
                     <div className="divide-y divide-[var(--border-subtle)]/70 px-4 py-1">
                       {traceList.map((step, i) => (
@@ -614,6 +731,8 @@ function ChatWorkspaceInner() {
             </form>
           </div>
         </div>
+        </>
+        )}
       </section>
     </div>
   );

@@ -130,13 +130,28 @@ export function WorkspaceLayout({ children }: { children: ReactNode }) {
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-working)]" />
             )}
           </Link>
+          <Link
+            href="/app/flows"
+            className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 font-medium transition-colors ${
+              pathname === "/app/flows"
+                ? "bg-[var(--bg-hover)] text-[var(--ink-primary)]"
+                : "text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]"
+            }`}
+          >
+            <Workflow className="h-3.5 w-3.5 text-[var(--accent-jade)]" />
+            <span>Agent Canvas</span>
+          </Link>
         </div>
 
-        {/* Status filters (Orbit signature left rail) */}
+        {/* Status filters (exact left-rail hierarchy) */}
         <div className="space-y-0.5">
           <Link
             href="/app/chat"
-            className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]"
+            className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              pathname === "/app/chat"
+                ? "bg-[var(--bg-hover)] text-[var(--ink-primary)]"
+                : "text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]"
+            }`}
           >
             <span>{t("wsAllRuns")}</span>
             <span className="font-mono text-[11px] text-[var(--ink-muted)]">{runs.length}</span>
