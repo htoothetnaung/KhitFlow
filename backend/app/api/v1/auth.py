@@ -12,6 +12,7 @@ from app.services.auth_service import (
     CurrentAuth,
     _issue_tokens,
     get_current_auth,
+    login_or_seed_demo_user,
     login_user,
     register_user,
 )
@@ -54,6 +55,20 @@ async def login(
 ) -> AuthResponse:
     auth_limiter.check(f"login:{client_ip(request)}")
     auth_resp, refresh_token = await login_user(db, body)
+    _set_refresh_cookie(response, refresh_token)
+    return auth_resp
+
+
+@router.post("/demo", response_model=AuthResponse)
+async def demo_login(
+    request: Request,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+) -> AuthResponse:
+    if get_settings().app_env.lower() != "development":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    auth_limiter.check(f"demo:{client_ip(request)}")
+    auth_resp, refresh_token = await login_or_seed_demo_user(db)
     _set_refresh_cookie(response, refresh_token)
     return auth_resp
 

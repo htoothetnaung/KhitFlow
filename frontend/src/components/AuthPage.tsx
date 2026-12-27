@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Globe } from "lucide-react";
+import { Globe, Sparkles } from "lucide-react";
 import { useI18n } from "../i18n/I18nContext";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/AuthContext";
@@ -19,6 +19,30 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [workspaceName, setWorkspaceName] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [demoEnabled, setDemoEnabled] = useState(false);
+
+  useEffect(() => {
+    const preset = new URLSearchParams(window.location.search).get("email");
+    if (preset) setEmail(preset);
+    api
+      .healthLive()
+      .then((res) => setDemoEnabled(Boolean(res.demo_login)))
+      .catch(() => setDemoEnabled(false));
+  }, []);
+
+  const handleDemoLogin = async () => {
+    setError("");
+    setSubmitting(true);
+    try {
+      const resp = await api.demoLogin();
+      setSession(resp.access_token, resp.user);
+      router.push("/app/chat");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Demo login failed");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -145,6 +169,23 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
                 : t("authSignInBtn")}
           </button>
         </form>
+
+        {demoEnabled && (
+          <div className="mt-4 border-t border-[var(--border-subtle)] pt-4">
+            <button
+              type="button"
+              onClick={handleDemoLogin}
+              disabled={submitting}
+              className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[var(--accent-jade)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-jade)] transition-colors hover:bg-[var(--accent-jade-soft)] disabled:opacity-60"
+            >
+              <Sparkles className="h-4 w-4" />
+              {t("authDemoBtn")}
+            </button>
+            <p className="mt-1.5 text-center text-[11px] text-[var(--ink-muted)]">
+              {t("authDemoHint")}
+            </p>
+          </div>
+        )}
 
         <div className="mt-5 text-center text-xs text-[var(--ink-secondary)]">
           {mode === "register" ? (

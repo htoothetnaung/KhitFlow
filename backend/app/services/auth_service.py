@@ -1,3 +1,4 @@
+import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -114,6 +115,27 @@ async def login_user(db: AsyncSession, body: LoginRequest) -> tuple[AuthResponse
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found")
 
     return _issue_tokens(user, workspace, member.role)
+
+
+async def login_or_seed_demo_user(db: AsyncSession) -> tuple[AuthResponse, str]:
+    demo_email = "demo@khitflow.mm"
+    user = await db.scalar(select(User).where(User.email == demo_email))
+    if user:
+        member = await db.scalar(select(WorkspaceMember).where(WorkspaceMember.user_id == user.id))
+        if member:
+            workspace = await db.get(Workspace, member.workspace_id)
+            if workspace:
+                return _issue_tokens(user, workspace, member.role)
+    return await register_user(
+        db,
+        RegisterRequest(
+            email=demo_email,
+            password=secrets.token_urlsafe(32),
+            full_name="Demo Owner",
+            workspace_name="Yangon Style Shop (Demo)",
+            preferred_locale="en",
+        ),
+    )
 
 
 def _issue_tokens(user: User, workspace: Workspace, role: str) -> tuple[AuthResponse, str]:

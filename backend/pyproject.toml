@@ -5,7 +5,6 @@ description = "KhitFlow bilingual AI automation platform backend (FastAPI + Goog
 requires-python = ">=3.11"
 dependencies = [
     "alembic>=1.20.1",
-    "aiosqlite>=0.21.0",
     "asyncpg>=0.32.0",
     "cryptography>=44.0.0",
     "email-validator>=2.2.0",

@@ -1,11 +1,16 @@
 from functools import lru_cache
+from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_ROOT_ENV = Path(__file__).resolve().parents[3] / ".env"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=(_ROOT_ENV, ".env"), env_file_encoding="utf-8", extra="ignore"
+    )
 
     app_name: str = "KhitFlow API"
     app_env: str = "development"
@@ -18,11 +23,20 @@ class Settings(BaseSettings):
     refresh_token_days: int = 7
     cookie_secure: bool = False
 
-    # Database (PostgreSQL in production/docker; SQLite aiosqlite fallback for zero-docker local dev)
-    database_url: str = "sqlite+aiosqlite:///./khitflow_dev.db"
+    # Database (PostgreSQL only — matches docker-compose.yml)
+    database_url: str = "postgresql+asyncpg://khitflow:khitflow@localhost:5433/khitflow"
+
+    @field_validator("database_url")
+    @classmethod
+    def require_postgres(cls, value: str) -> str:
+        if not value.startswith(("postgresql+asyncpg://", "postgresql://")):
+            raise ValueError(
+                "Only PostgreSQL is supported (expected postgresql+asyncpg://... matching docker-compose.yml)"
+            )
+        return value
 
     # CORS
-    cors_origins: str = "http://localhost:5173,http://localhost:8080"
+    cors_origins: str = "http://localhost:3000,http://localhost:8080"
 
     # LLM & ADK 2.0 + TypeSafe Jev
     default_llm_model: str = "openai/gpt-6-luna"

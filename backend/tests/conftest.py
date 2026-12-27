@@ -4,8 +4,11 @@ from collections.abc import AsyncIterator
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-# Ensure tests use an isolated in-memory SQLite DB and zero-key deterministic mock mode
-os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
+# Ensure tests target PostgreSQL (never SQLite) and zero-key deterministic mock mode
+os.environ["DATABASE_URL"] = os.environ.get(
+    "TEST_DATABASE_URL",
+    "postgresql+asyncpg://khitflow:khitflow@localhost:5432/khitflow_test",
+)
 os.environ["SECRET_KEY"] = "test-secret-key-at-least-32-bytes-long"
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["OPENAI_API_KEY"] = ""
@@ -19,6 +22,8 @@ from app.models.base import Base  # noqa: E402
 
 @pytest.fixture
 async def client() -> AsyncIterator[AsyncClient]:
+    if not await init_db():
+        pytest.skip("PostgreSQL is unreachable; start Docker with: docker compose up -d postgres")
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
     await init_db()
