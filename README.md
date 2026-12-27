@@ -107,7 +107,6 @@ KhitFlow_v1/
 │   ├── README.md                   # Multi-cloud deployment guide
 │   ├── gcp-cloud-run/main.tf       # Terraform IaC for GCP Cloud Run (asia-southeast1)
 │   └── aws-ecs/main.tf             # Terraform IaC for AWS ECS Fargate (ap-southeast-1)
-└── human_docs/                     # ADRs, product decisions, competitor analysis & UI research
 ```
 
 ---
@@ -317,4 +316,3 @@ Base path: `/api/v1` (interactive docs at `http://localhost:8000/docs`)
 
 - **[ARCHITECTURE.md](./ARCHITECTURE.md)** — Detailed system design, compilation flow, sequence diagrams, ER schema, security model, and production roadmap
 - **[infra/README.md](./infra/README.md)** — Deploying to GCP Cloud Run and AWS ECS Fargate
-- **[human_docs/](./human_docs/)** — Architecture Decision Records (ADRs), code design decisions, product scope, and UI/competitor research

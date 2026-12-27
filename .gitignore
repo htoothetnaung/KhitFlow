@@ -38,3 +38,6 @@ next-env.d.ts
 .vscode/
 .taste-skill/
 shots/
+
+# Personal notes (local only)
+human_docs/
